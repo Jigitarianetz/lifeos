@@ -41,6 +41,7 @@ export function addTask(text, defDate) {
   const p = parseTask(text, defDate);
   if (!p.title) return null;
   const x = { id: uid(), title: p.title, date: p.date, time: p.time, priority: p.priority, attr: 'disc', done: false, created: todayKey(), focusMin: 0, repeat: 'none' };
+  askNotif(p.time);
   state.tasks.push(x);
   return x;
 }
@@ -52,13 +53,11 @@ export function taskRow(x) {
   const when = x.date ? `<span class="${overdue ? 'bad' : ''}">${overdue ? 'просрочено · ' : ''}${fmtDate(x.date)}</span>` : 'без даты';
   return `<div class="swipe" data-swipe-r="taskToggle" data-swipe-l="${x.done ? 'taskDelete' : 'taskTomorrow'}" data-id="${x.id}" data-r-label="${x.done ? 'Вернуть' : 'Готово'}" data-l-label="${x.done ? 'Удалить' : 'На завтра'}">
   <div class="item task ${x.done ? 'done' : ''}">
-    <button class="check ${x.done ? 'on' : ''}" data-act="taskToggle" data-id="${x.id}" aria-label="${x.done ? 'Вернуть в работу' : 'Готово'}">${icon('check')}</button>
+    <button class="check p${x.priority || 2} ${x.done ? 'on' : ''}" data-act="taskToggle" data-id="${x.id}" aria-label="${x.done ? 'Вернуть в работу' : 'Готово'}">${icon('check')}</button>
     <div class="grow clickable" data-act="taskEdit" data-id="${x.id}">
       <div class="ttl">${esc(x.title)}</div>
-      <div class="meta">${when}${x.time ? ' · ' + x.time : ''}${x.repeat && x.repeat !== 'none' ? ' · 🔁' : ''}${x.focusMin ? ` · ⏱ ${x.focusMin} мин` : ''}${x.note ? ' · 📝' : ''}</div>
+      <div class="meta">${when}${x.time ? ' · ' + x.time : ''}${x.repeat && x.repeat !== 'none' ? ' · ' + icon('repeat') : ''}${x.focusMin ? ` · ${x.focusMin} мин фокуса` : ''}${x.note ? ' · заметка' : ''}</div>
     </div>
-    ${x.priority === 3 && !x.done ? '<span class="prio-flag" title="Важно">!</span>' : ''}
-    <span class="pdot" style="background:${p.c}"></span>
     ${x.done ? '' : `<button class="icon-btn play-mini" title="Фокус на задаче" data-act="taskFocus" data-id="${x.id}" aria-label="Фокус на задаче">${icon('play')}</button>`}
   </div></div>`;
 }
@@ -92,6 +91,11 @@ export function render() {
   <button class="btn block ghost" data-act="taskNew">${icon('edit')} Подробная задача</button>`;
 }
 
+// Задача со временем — спрашиваем разрешение на напоминания в самый подходящий момент
+function askNotif(time) {
+  if (time && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
+}
+
 export function taskModal(x, preset = {}) {
   const isNew = !x;
   x ||= { title: '', date: tab === 'nodate' ? '' : tab === 'soon' ? addDays(todayKey(), 1) : todayKey(), priority: 2, attr: 'disc', note: '', repeat: 'none', time: '', ...preset };
@@ -113,6 +117,7 @@ export function taskModal(x, preset = {}) {
     onOpen: bindDatePick,
     onSubmit: d => {
       if (!d.title.trim()) { toast('Напиши, что сделать'); return false; }
+      askNotif(d.time);
       const data = { title: d.title.trim(), date: d.date || null, time: d.time || null, priority: +d.priority || 2, attr: d.attr, note: d.note, repeat: d.repeat };
       if (isNew) state.tasks.push({ id: uid(), done: false, created: todayKey(), focusMin: 0, ...data });
       else Object.assign(x, data);

@@ -1,5 +1,5 @@
 // Service worker: приложение работает без интернета. При обновлении файлов поменяй VERSION.
-const VERSION = 'lifeos-v5';
+const VERSION = 'lifeos-v6';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',
   'js/app.js', 'js/morph.js', 'js/store.js', 'js/icons.js', 'js/sheet.js', 'js/ui.js', 'js/logic.js', 'js/game.js', 'js/audio.js', 'js/pomo.js', 'js/alarms.js', 'js/overlays.js',
@@ -8,15 +8,23 @@ const SHELL = [
   'icons/icon-192.png', 'icons/icon-512.png',
 ];
 
+const FONTS = 'lifeos-fonts';
+const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
+
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== VERSION && k !== FONTS).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 // Сначала сеть (чтобы сразу видеть обновления), без сети — из кэша
 self.addEventListener('fetch', e => {
   const req = e.request;
+  // Шрифты: один раз скачали — дальше работают без интернета
+  if (req.method === 'GET' && FONT_HOSTS.includes(new URL(req.url).hostname)) {
+    e.respondWith(caches.open(FONTS).then(c => c.match(req).then(hit => hit || fetch(req).then(res => { c.put(req, res.clone()); return res; }))));
+    return;
+  }
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
   e.respondWith(
     fetch(req).then(res => {

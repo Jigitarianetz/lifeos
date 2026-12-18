@@ -21,7 +21,7 @@ function overview() {
   let budget = '';
   if (B && isCur) {
     const left = B - exp, daysLeft = dim - today + 1;
-    budget = `<div class="card"><div class="card-h"><h2>🎯 Бюджет месяца</h2><span class="muted">${money(B)}</span></div>
+    budget = `<div class="card"><div class="card-h"><h2>Бюджет месяца</h2><span class="muted">${money(B)}</span></div>
       ${bar(exp / B, exp > B ? 'var(--bad)' : exp > B * 0.8 ? 'var(--warn)' : 'var(--ok)')}
       <div class="row meta mt-s"><span>Осталось: <b class="${left < 0 ? 'bad' : ''}">${money(left)}</b></span><span class="grow"></span><span>≈ ${money(Math.max(0, left) / daysLeft)} в день</span></div></div>`;
   }
@@ -45,7 +45,7 @@ function overview() {
     ${budget}
     <div class="card"><div class="card-h"><h2>Расходы по категориям</h2></div>${catRows || '<div class="empty">Расходов в этом месяце пока нет</div>'}</div>
     <div class="card"><div class="card-h"><h2>По дням</h2></div>${bars(daily, { fmt: v => Math.round(v), h: 100 })}</div>
-    ${savedAll > 0 ? `<div class="card"><div class="card-h"><h2>🛡️ Сэкономлено на отказе от вредного</h2><b class="ok">${money(savedAll)}</b></div><div class="meta">Считается по стоимости вредной привычки в день × дни без неё.</div></div>` : ''}`;
+    ${savedAll > 0 ? `<div class="card"><div class="card-h"><h2>Сэкономлено на отказе от вредного</h2><b class="ok">${money(savedAll)}</b></div><div class="meta">Считается по стоимости вредной привычки в день × дни без неё.</div></div>` : ''}`;
 }
 
 function ops() {
@@ -62,7 +62,7 @@ function ops() {
 
 function budgets() {
   const cats = L.byCat(L.monthTx(mk));
-  return `<div class="card"><div class="card-h"><h2>🎯 Общий бюджет на месяц</h2><button class="btn small ghost" data-act="budgetEdit">Изменить</button></div>
+  return `<div class="card"><div class="card-h"><h2>Общий бюджет на месяц</h2><button class="btn small ghost" data-act="budgetEdit">Изменить</button></div>
       <div class="meta">${state.settings.monthlyBudget ? money(state.settings.monthlyBudget) : 'Не задан — задай, чтобы видеть, сколько можно тратить в день'}</div></div>
     <div class="card"><div class="card-h"><h2>Лимиты по категориям</h2><button class="btn small ghost" data-act="catNew">＋ Категория</button></div>
     ${state.cats.map(c => {
@@ -77,7 +77,7 @@ function subs() {
   const list = [...state.subs].sort((a, b) => a.next.localeCompare(b.next));
   const monthly = list.reduce((s, x) => s + L.subMonthly(x), 0);
   const per = { month: 'в месяц', year: 'в год', week: 'в неделю' };
-  return `<div class="card"><div class="card-h"><h2>🔁 Подписки и регулярные платежи</h2></div>
+  return `<div class="card"><div class="card-h"><h2>Подписки и регулярные платежи</h2></div>
     <div class="meta">Всего ≈ <b>${money(monthly)}</b> в месяц · ${money(monthly * 12)} в год</div></div>
     ${list.length ? `<div class="card">${list.map(x => {
       const dd = daysBetween(t, x.next);
@@ -91,7 +91,7 @@ function subs() {
 export function render() {
   const body = { overview, ops, budgets, subs }[tab]();
   return `${seg([['overview', 'Обзор'], ['ops', 'Операции'], ['budgets', 'Бюджеты'], ['subs', 'Подписки']], tab, 'finTab')}
-    ${tab !== 'subs' ? `<div class="month-nav"><button class="icon-btn" data-act="finMonth" data-v="-1">‹</button><b>${monthName(mk)}</b><button class="icon-btn" data-act="finMonth" data-v="1" ${mk >= monthKey() ? 'disabled' : ''}>›</button></div>` : ''}
+    ${tab !== 'subs' ? `<div class="month-nav"><button class="icon-btn" data-act="finMonth" data-v="-1">${icon('back')}</button><b>${monthName(mk)}</b><button class="icon-btn" data-act="finMonth" data-v="1" ${mk >= monthKey() ? 'disabled' : ''}>${icon('next')}</button></div>` : ''}
     ${body}
     <button class="btn block primary" data-act="txNew">${icon('plus')} Операция</button>`;
 }

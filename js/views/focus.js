@@ -13,12 +13,12 @@ function playerHtml() {
   return `<div class="player">
     <div class="ttl ellipsis">${name ? '🎵 ' + esc(name) : '<span class="muted">Ничего не играет</span>'}</div>
     <div class="row center gap">
-      <button class="icon-btn" data-act="musPrev">⏮</button>
-      <button class="btn primary round" data-act="musToggle">${A.player.playing ? '⏸' : '▶'}</button>
-      <button class="icon-btn" data-act="musNext">⏭</button>
-      <button class="icon-btn ${A.player.shuffle ? 'on' : ''}" data-act="musShuffle" title="Перемешать">🔀</button>
+      <button class="icon-btn" data-act="musPrev" aria-label="Предыдущая">${icon('prev')}</button>
+      <button class="btn primary round" data-act="musToggle" aria-label="Играть или пауза">${icon(A.player.playing ? 'pause' : 'play')}</button>
+      <button class="icon-btn" data-act="musNext" aria-label="Следующая">${icon('skip')}</button>
+      <button class="icon-btn ${A.player.shuffle ? 'on' : ''}" data-act="musShuffle" title="Перемешать" aria-label="Перемешать">${icon('shuffle')}</button>
     </div>
-    <div class="row gap"><span>🔉</span><input type="range" min="0" max="1" step="0.01" value="${state.settings.musicVol}" data-input="musVol"></div>
+    <div class="row gap"><span class="vol">${icon('volume')}</span><input type="range" min="0" max="1" step="0.01" value="${state.settings.musicVol}" data-input="musVol"></div>
   </div>`;
 }
 function tracksHtml() {
@@ -53,19 +53,19 @@ export function render() {
     <button class="btn block" data-act="dndOn">${icon('bellOff')} Режим «Не беспокоить»</button>
   </div>
 
-  <div class="card"><div class="card-h"><h2>🎧 Фоновые звуки</h2>${curNoise ? '<button class="btn small ghost" data-act="noiseStop">Стоп</button>' : ''}</div>
+  <div class="card"><div class="card-h"><h2>Фоновые звуки</h2>${curNoise ? '<button class="btn small ghost" data-act="noiseStop">Стоп</button>' : ''}</div>
     <div class="chips">${Object.entries(A.NOISES).map(([k, n]) => `<button class="chip ${curNoise === k ? 'on' : ''}" data-act="noise" data-v="${k}">${n}</button>`).join('')}</div>
-    <div class="row gap mt-s"><span>🔉</span><input type="range" min="0" max="1" step="0.01" value="${state.settings.noiseVol}" data-input="noiseVol"></div>
+    <div class="row gap mt-s"><span class="vol">${icon('volume')}</span><input type="range" min="0" max="1" step="0.01" value="${state.settings.noiseVol}" data-input="noiseVol"></div>
   </div>
 
-  <div class="card"><div class="card-h"><h2>🎵 Моя музыка</h2><label class="btn small primary">＋ Добавить<input type="file" accept="audio/*" multiple hidden data-change="musAdd"></label></div>
+  <div class="card"><div class="card-h"><h2>Моя музыка</h2><label class="btn small primary">＋ Добавить<input type="file" accept="audio/*" multiple hidden data-change="musAdd"></label></div>
     <div id="player">${playerHtml()}</div>
     <div id="tracks" class="mt-s">${tracksHtml()}</div>
   </div>
 
-  <div class="card"><div class="card-h"><h2>📊 Фокус за неделю</h2><span class="muted">${L.focusOn(t)} мин сегодня</span></div>${bars(week, { fmt: v => v + 'м' })}</div>
+  <div class="card"><div class="card-h"><h2>Фокус за неделю</h2><span class="muted">${L.focusOn(t)} мин сегодня</span></div>${bars(week, { fmt: v => v + 'м' })}</div>
 
-  <details class="card more-f"><summary><b>⚙️ Длительность фокуса и перерывов</b></summary>
+  <details class="card more-f"><summary><b>Длительность фокуса и перерывов</b></summary>
     <div class="grid4">
       <div class="field"><label class="lbl">Фокус</label><input type="number" min="1" max="180" value="${s.work}" data-change="pomoSet" data-k="work"></div>
       <div class="field"><label class="lbl">Перерыв</label><input type="number" min="1" max="60" value="${s.short}" data-change="pomoSet" data-k="short"></div>

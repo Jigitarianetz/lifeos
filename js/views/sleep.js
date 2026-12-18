@@ -27,14 +27,14 @@ export function render() {
   return `
   <div class="card center">
     ${sess ? `<div class="big-emoji">😴</div><h2>Ты спишь с ${hm(sess.start)}</h2>
-      <div class="row center gap mt"><button class="btn primary" data-act="nightOn">🌙 Ночной экран</button><button class="btn" data-act="wakeUp">☀️ Я проснулся</button></div>`
+      <div class="row center gap mt"><button class="btn primary" data-act="nightOn">${icon('moon')} Ночной экран</button><button class="btn" data-act="wakeUp">Я проснулся</button></div>`
     : `<div class="big-emoji">🌙</div><h2>Ложишься спать?</h2>
       <p class="muted small">Запишет сон и разбудит. Телефон — на зарядку.</p>
-      <button class="btn primary big" data-act="nightOn">🌙 Лечь спать</button>`}
+      <button class="btn primary big" data-act="nightOn">${icon('moon')} Лечь спать</button>`}
     ${next ? `<div class="meta mt">Ближайший будильник: <b>${next.at.toTimeString().slice(0, 5)}</b> (${AL.untilText(next.at)})</div>` : ''}
   </div>
 
-  <div class="card"><div class="card-h"><h2>⏰ Будильники</h2><button class="btn small primary" data-act="alarmNew">＋</button></div>
+  <div class="card"><div class="card-h"><h2>Будильники</h2><button class="btn small primary" data-act="alarmNew">＋</button></div>
     ${state.alarms.length ? state.alarms.slice().sort((a, b) => a.time.localeCompare(b.time)).map(a => `
       <div class="item"><div class="grow clickable" data-act="alarmEdit" data-id="${a.id}"><div class="alarm-time ${a.on ? '' : 'muted'}">${a.time}</div><div class="meta">${esc(a.label || 'Будильник')} · ${daysText(a)}${a.sound && a.sound !== 'melody' ? ' · 🎵' : ''}</div></div>
       <button class="switch ${a.on ? 'on' : ''}" data-act="alarmToggle" data-id="${a.id}" aria-label="Вкл/выкл"><i></i></button></div>`).join('')
@@ -42,7 +42,7 @@ export function render() {
     <div class="meta mt-s">Звонит, только пока приложение открыто — включай «Лечь спать».</div>
   </div>
 
-  <div class="card"><div class="card-h"><h2>😴 Сон</h2><button class="btn small ghost" data-act="sleepAdd">＋ Вручную</button></div>
+  <div class="card"><div class="card-h"><h2>Сон</h2><button class="btn small ghost" data-act="sleepAdd">＋ Вручную</button></div>
     <div class="grid3">
       <div class="mini"><b>${avgH ? avgH.toFixed(1) + ' ч' : '—'}</b><span>в среднем за 7 дней</span></div>
       <div class="mini"><b>${avgQ ? MOODS[Math.round(avgQ) - 1] : '—'}</b><span>качество</span></div>

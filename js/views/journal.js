@@ -33,7 +33,7 @@ export function render() {
     moodChart.push({ label: dk, short: i % 7 === 0 ? dk.slice(8) : '', value: m, color: ['', '#ff5d6c', '#f5b041', '#8b93a3', '#4fd1c5', '#3ecf8e'][m] });
   }
   return `
-  <div class="month-nav"><button class="icon-btn" data-act="jDay" data-v="-1">‹</button><b class="cap">${k === t ? 'Сегодня, ' : ''}${fmtLong(k)}</b><button class="icon-btn" data-act="jDay" data-v="1" ${k >= t ? 'disabled' : ''}>›</button></div>
+  <div class="month-nav"><button class="icon-btn" data-act="jDay" data-v="-1">${icon('back')}</button><b class="cap">${k === t ? 'Сегодня, ' : ''}${fmtLong(k)}</b><button class="icon-btn" data-act="jDay" data-v="1" ${k >= t ? 'disabled' : ''}>${icon('next')}</button></div>
 
   <div class="card"><div class="card-h"><h2>Настроение</h2></div>
     <div class="mood-row">${MOODS.map((m, i) => `<button class="mood ${d.mood === i + 1 ? 'on' : ''}" data-act="setMood" data-v="${i + 1}" data-k="${k}">${m}</button>`).join('')}</div>
@@ -41,21 +41,21 @@ export function render() {
     <div class="mood-row">${ENERGY.map((m, i) => `<button class="mood ${d.energy === i + 1 ? 'on' : ''}" data-act="setEnergy" data-v="${i + 1}" data-k="${k}">${m}</button>`).join('')}</div>
   </div>
 
-  <div class="card"><div class="card-h"><h2>🏷️ Что было в этот день</h2><button class="btn small ghost" data-act="tagNew">＋ Свой</button></div>
+  <div class="card"><div class="card-h"><h2>Что было в этот день</h2><button class="btn small ghost" data-act="tagNew">＋ Свой</button></div>
     <div class="chips">${tagsTop.map(chip).join('')}</div>
     ${tagsRest.length ? `<details class="more-f mt-s"><summary>Ещё ${tagsRest.length}</summary><div class="chips">${tagsRest.map(chip).join('')}</div></details>` : ''}
   </div>
 
-  <div class="card"><div class="card-h"><h2>📌 События дня</h2></div>
+  <div class="card"><div class="card-h"><h2>События дня</h2></div>
     <form class="quick" data-form="eventAdd" data-k="${k}"><input id="ev-text" name="text" placeholder="Что произошло? Можно надиктовать 🎤" autocomplete="off">${mic('#ev-text')}<button class="btn primary">+</button></form>
     ${(d.events || []).length ? d.events.map(e => `<div class="swipe" data-swipe-l="eventDel" data-l-label="Удалить" data-id="${e.id}" data-k="${k}"><div class="item"><span class="ev-t">${esc(e.t)}</span><div class="grow clickable" data-act="eventEdit" data-id="${e.id}" data-k="${k}">${esc(e.text)}</div><button class="icon-btn" data-act="eventDel" data-id="${e.id}" data-k="${k}" aria-label="Удалить событие">${icon('trash')}</button></div></div>`).join('') : '<div class="empty">Записывай важное: встречи, разговоры, что съел, что тебя задело или порадовало.</div>'}
   </div>
 
-  <div class="card"><div class="card-h"><h2>📖 Дневник</h2></div>
+  <div class="card"><div class="card-h"><h2>Дневник</h2></div>
     ${PROMPTS.map(([f, q]) => `<div class="field"><div class="row"><label class="lbl grow">${q}</label>${mic('#j-' + f)}</div><textarea id="j-${f}" rows="1" class="grow-ta" data-input="jField" data-f="${f}" data-k="${k}">${esc(d.j?.[f] || '')}</textarea></div>`).join('')}
   </div>
 
-  <div class="card"><div class="card-h"><h2>🔍 Что на меня влияет</h2></div>
+  <div class="card"><div class="card-h"><h2>Что на меня влияет</h2></div>
     ${bars(moodChart, { h: 80, fmt: v => MOODS[v - 1] || '' })}
     ${!ins.enough ? `<div class="empty">Отмечай настроение и теги хотя бы 4–5 дней — здесь появятся выводы. Сейчас дней: ${ins.count}.</div>` :
     `<div class="meta mb">Среднее настроение: <b>${ins.all.toFixed(1)}</b> из 5. Цифра справа — насколько оно выше или ниже в такие дни.</div>

@@ -1,6 +1,7 @@
 import { state, todayKey, uid } from '../store.js';
 import { esc, bar, openModal, closeModal, toast, num, fmtDate , snapshot } from '../ui.js';
 import { levelInfo, ATTRS, ACH, todayQuests } from '../game.js';
+import { icon } from '../icons.js';
 
 const FREEZE_COST = 50;
 
@@ -26,17 +27,17 @@ export function render() {
     ${Object.entries(ATTRS).map(([k, a]) => `<div class="item col"><div class="row"><span>${a.e} <b>${a.n}</b></span><span class="muted small">&nbsp;${a.d}</span><span class="grow"></span><b>${g.attrs[k]}</b></div>${bar(g.attrs[k] / maxAttr)}</div>`).join('')}
   </div>
 
-  <div class="card"><div class="card-h"><h2>🗺️ Квесты дня</h2><span class="muted small">все 3 = +50 XP</span></div>
+  <div class="card"><div class="card-h"><h2>Квесты дня</h2><span class="muted small">все 3 = +50 XP</span></div>
     ${quests.map(q => `<div class="quest ${q.done ? 'done' : ''}"><span>${q.done ? '✅' : '⬜'}</span><span class="grow">${q.text}</span><span class="xp">+${q.xp}</span></div>`).join('')}
   </div>
 
-  <div class="card"><div class="card-h"><h2>🎁 Магазин наград</h2><button class="btn small ghost" data-act="rewardNew">＋ Своя</button></div>
+  <div class="card"><div class="card-h"><h2>Магазин наград</h2><button class="btn small ghost" data-act="rewardNew">＋ Своя</button></div>
     <div class="item"><span class="emoji">❄️</span><div class="grow"><div class="ttl">Заморозка серии</div><div class="meta">Автоматически спасёт серию привычки, если пропустишь день</div></div><button class="btn small ${g.coins >= FREEZE_COST && g.freezes < 3 ? 'primary' : 'ghost'}" data-act="buyFreeze">${FREEZE_COST} 🪙</button></div>
     ${g.rewards.map(r => `<div class="item"><span class="emoji">${esc(r.emoji)}</span><div class="grow clickable" data-act="rewardEdit" data-id="${r.id}"><div class="ttl">${esc(r.name)}</div></div><button class="btn small ${g.coins >= r.cost ? 'primary' : 'ghost'}" data-act="buyReward" data-id="${r.id}">${r.cost} 🪙</button></div>`).join('')}
     ${g.purchases.length ? `<div class="meta mt">Последние покупки: ${g.purchases.slice(-5).reverse().map(p => `${esc(p.name)} (${fmtDate(p.d)})`).join(', ')}</div>` : ''}
   </div>
 
-  <div class="card"><div class="card-h"><h2>🏆 Достижения</h2><span class="meta">${unlocked} из ${ACH.length}</span></div>
+  <div class="card"><div class="card-h"><h2>Достижения</h2><span class="meta">${unlocked} из ${ACH.length}</span></div>
     ${unlocked ? `<div class="ach-grid">${ACH.filter(a => g.ach[a.id]).map(achTile).join('')}</div>` : '<div class="empty">Первое достижение — за первую выполненную задачу</div>'}
     <details class="more-f mt-s"><summary>Ещё не получены: ${ACH.length - unlocked}</summary><div class="ach-grid">${ACH.filter(a => !g.ach[a.id]).map(achTile).join('')}</div></details>
   </div>

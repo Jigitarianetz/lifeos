@@ -2,6 +2,7 @@ import { state, todayKey, addDays, parseKey } from '../store.js';
 import { esc, money, bars, MOODS, fmtDate, bar } from '../ui.js';
 import { grant } from '../game.js';
 import * as L from '../logic.js';
+import { icon } from '../icons.js';
 
 let off = 0;
 
@@ -54,7 +55,7 @@ export function render() {
   const moodBars = s.days.map(k => { const m = L.dayGet(k).mood; return { label: k, short: parseKey(k).toLocaleDateString('ru-RU', { weekday: 'short' }), value: m, color: ['', '#ff5d6c', '#f5b041', '#8b93a3', '#4fd1c5', '#3ecf8e'][m] }; });
   const events = s.days.flatMap(k => (L.dayGet(k).events || []).map(e => ({ k, ...e })));
   return `
-  <div class="month-nav"><button class="icon-btn" data-act="revWeek" data-v="1">‹</button><b>${off === 0 ? 'Эта неделя · ' : ''}${range}</b><button class="icon-btn" data-act="revWeek" data-v="-1" ${off === 0 ? 'disabled' : ''}>›</button></div>
+  <div class="month-nav"><button class="icon-btn" data-act="revWeek" data-v="1">${icon('back')}</button><b>${off === 0 ? 'Эта неделя · ' : ''}${range}</b><button class="icon-btn" data-act="revWeek" data-v="-1" ${off === 0 ? 'disabled' : ''}>${icon('next')}</button></div>
   <div class="grid2">
     <div class="mini card"><b>${s.tasks}</b><span>задач выполнено ${delta(s.tasks, p.tasks)}</span></div>
     <div class="mini card"><b>${(s.focus / 60).toFixed(1)} ч</b><span>фокуса ${delta(s.focus, p.focus, 'up', v => (v / 60).toFixed(1) + 'ч')}</span></div>
@@ -67,15 +68,15 @@ export function render() {
   </div>
   <div class="card"><div class="card-h"><h2>Настроение по дням</h2></div>${bars(moodBars, { h: 80, fmt: v => MOODS[v - 1] || '' })}</div>
   ${top.length ? `<div class="card"><div class="card-h"><h2>Куда ушли деньги</h2></div>${top.map(([id, v]) => { const c = L.catById(id); return `<div class="item col"><div class="row"><span>${c.emoji} ${esc(c.name)}</span><span class="grow"></span><b>${money(v)}</b></div>${bar(v / s.exp)}</div>`; }).join('')}</div>` : ''}
-  ${events.length ? `<div class="card"><div class="card-h"><h2>📌 События недели</h2></div>${events.slice(0, 30).map(e => `<div class="item"><span class="muted small">${fmtDate(e.k)}</span><div class="grow">${esc(e.text)}</div></div>`).join('')}</div>` : ''}
+  ${events.length ? `<div class="card"><div class="card-h"><h2>События недели</h2></div>${events.slice(0, 30).map(e => `<div class="item"><span class="muted small">${fmtDate(e.k)}</span><div class="grow">${esc(e.text)}</div></div>`).join('')}</div>` : ''}
   <form class="card" data-form="weekSave" data-a="${s.a}">
-    <div class="card-h"><h2>🪞 Рефлексия недели</h2>${w.saved ? '<span class="ok small">сохранено</span>' : '<span class="xp">+30 XP</span>'}</div>
+    <div class="card-h"><h2>Рефлексия недели</h2>${w.saved ? '<span class="ok small">сохранено</span>' : '<span class="xp">+30 XP</span>'}</div>
     <div class="field"><label class="lbl">Что получилось лучше всего?</label><textarea name="good" rows="2">${esc(w.good || '')}</textarea></div>
     <div class="field"><label class="lbl">Что мешало и что улучшить?</label><textarea name="improve" rows="2">${esc(w.improve || '')}</textarea></div>
     <div class="field"><label class="lbl">Главный фокус на следующую неделю</label><textarea name="focus" rows="2">${esc(w.focus || '')}</textarea></div>
     <button class="btn primary block">Сохранить обзор</button>
   </form>
-  ${p.a && state.weekly[p.a]?.focus ? `<div class="card"><div class="card-h"><h2>🎯 Фокус, который ты ставил на эту неделю</h2></div><p>${esc(state.weekly[p.a].focus)}</p></div>` : ''}`;
+  ${p.a && state.weekly[p.a]?.focus ? `<div class="card"><div class="card-h"><h2>Фокус, который ты ставил на эту неделю</h2></div><p>${esc(state.weekly[p.a].focus)}</p></div>` : ''}`;
 }
 
 export const actions = {

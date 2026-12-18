@@ -18,7 +18,7 @@ export function habitTile(h) {
 export function badTile(h) {
   const ok = !!h.log[todayKey()], d = L.cleanDays(h);
   return `<div class="bad-row card"><div class="clean-num sm">${d}</div><div class="grow"><div class="ttl">${dayWord(d)} без «${esc(h.name)}»</div><div class="meta">${h.cost ? 'Сэкономлено ' + money(L.savedMoney(h)) : '🛡️ так держать'}</div></div>
-    <button class="btn small ${ok ? 'ok' : 'soft'}" data-act="habitHold" data-id="${h.id}">${ok ? icon('check') + ' Держусь' : '💪 Держусь'}</button></div>`;
+    <button class="btn small ${ok ? 'ok' : 'soft'}" data-act="habitHold" data-id="${h.id}">${ok ? icon('check') + ' Держусь' : icon('shield') + ' Держусь'}</button></div>`;
 }
 
 export function goodRow(h) {

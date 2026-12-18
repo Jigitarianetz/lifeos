@@ -244,6 +244,7 @@ let lastDay = new Date().getDate();
 setInterval(() => {
   P.tick();
   AL.tick();
+  AL.remindTasks();
   overlays.tick();
   if (route === 'focus') focus.updateTimer();
   updateTopPomo();

@@ -1,5 +1,5 @@
 import { state, todayKey, addDays, monthKey, daysBetween } from '../store.js';
-import { esc, money, MOODS, fmtDate } from '../ui.js';
+import { esc, money, MOODS, fmtDate, plural } from '../ui.js';
 import * as L from '../logic.js';
 import { todayQuests, gameOn } from '../game.js';
 import { taskRow, PRIO } from './tasks.js';
@@ -39,6 +39,9 @@ export function render() {
   const dim = L.daysInMonth(monthKey()), dayN = +t.slice(8);
   const perDay = B ? Math.max(0, B - exp) / (dim - dayN + 1) : 0;
   const qDone = quests.filter(q => q.done).length;
+  const habitsLeft = good.length - doneHabits;
+  const leftBits = [open.length ? `${open.length} ${plural(open.length, ['задача', 'задачи', 'задач'])}` : '', habitsLeft ? `${habitsLeft} ${plural(habitsLeft, ['привычка', 'привычки', 'привычек'])}` : ''].filter(Boolean);
+  const heroSub = leftBits.length ? 'Осталось: ' + leftBits.join(' и ') : (tTotal || good.length ? 'На сегодня всё сделано' : 'День свободен — добавь первое дело');
   // «С чего начать» — для первого знакомства; исчезает, когда всё сделано или скрыто
   const steps = [
     ['obTask', 'Добавь первую задачу', state.tasks.length > 0],
@@ -50,10 +53,10 @@ export function render() {
   const showStart = !s.onboarded && stepsDone < steps.length;
 
   return `
-  <section class="hero rise"><div class="muted cap">${dateStr}</div><h1>${greet}${s.name ? ',<br><em>' + esc(s.name) + '</em>' : ''}</h1></section>
+  <section class="hero rise"><div class="muted cap">${dateStr}</div><h1>${greet}${s.name ? ',<br><em>' + esc(s.name) + '</em>' : ''}</h1><p class="hero-sub">${heroSub}</p></section>
 
   ${backupOld ? `<a class="card note-card rise" href="#settings">💾 ${s.lastBackup ? 'Последняя копия данных: ' + fmtDate(s.lastBackup) : 'Ты ещё не сохранял копию данных'}. Сохранить →</a>` : ''}
-  ${state.sleepSession ? `<div class="card note-card row rise"><span class="grow">😴 Идёт запись сна</span><button class="btn small primary" data-act="wakeUp">☀️ Я проснулся</button></div>` : ''}
+  ${state.sleepSession ? `<div class="card note-card row rise"><span class="grow">😴 Идёт запись сна</span><button class="btn small primary" data-act="wakeUp">Я проснулся</button></div>` : ''}
 
   ${showStart ? `<div class="card start rise" style="--d:.03s"><div class="card-h"><h2>С чего начать</h2><span class="meta">${stepsDone} из ${steps.length}</span><button class="icon-btn" data-act="obHide" aria-label="Скрыть подсказку">${icon('close')}</button></div>
     ${steps.map(([act, text, ok]) => `<button class="step ${ok ? 'done' : ''}" data-act="${act}" ${ok ? 'disabled' : ''}><span class="check ${ok ? 'on' : ''}">${icon('check')}</span><span class="grow">${text}</span>${ok ? '' : icon('next')}</button>`).join('')}</div>` : ''}

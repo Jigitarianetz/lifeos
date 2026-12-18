@@ -1,5 +1,6 @@
 import { state, todayKey, replaceState, resetState, daysBetween } from '../store.js';
 import { esc, toast, confirmBox, fmtDate } from '../ui.js';
+import { icon } from '../icons.js';
 
 let estimate = '';
 
@@ -16,29 +17,29 @@ export function render() {
   const canShare = !!(navigator.canShare && navigator.canShare({ files: [new File(['x'], 'x.json', { type: 'application/json' })] }));
   const notif = 'Notification' in window ? Notification.permission : 'unsupported';
   return `
-  <div class="card"><div class="card-h"><h2>👤 Профиль</h2></div>
+  <div class="card"><div class="card-h"><h2>Профиль</h2></div>
     <div class="grid2">
       <div class="field"><label class="lbl">Как к тебе обращаться</label><input value="${esc(s.name)}" data-input="setName" placeholder="Имя"></div>
       <div class="field"><label class="lbl">Валюта</label><input value="${esc(s.currency)}" data-input="setCurrency" placeholder="сом, ₽, $"></div>
     </div>
   </div>
 
-  <div class="card"><div class="card-h"><h2>💾 Резервная копия</h2></div>
+  <div class="card"><div class="card-h"><h2>Резервная копия</h2></div>
     <p class="small">Данные хранятся только на этом устройстве. Сохраняй копию раз в неделю.</p>
     <div class="meta mb">Последняя копия: ${lb ? `<b class="${age > 7 ? 'warn' : 'ok'}">${fmtDate(lb)}</b>` : '<b class="bad">ещё не делалась</b>'}</div>
     <div class="row gap wrap">
-      <button class="btn primary" data-act="backupDownload">⬇️ Скачать копию</button>
-      ${canShare ? '<button class="btn" data-act="backupShare">📤 Отправить в Telegram / Диск</button>' : ''}
-      <label class="btn ghost">⬆️ Восстановить из файла<input type="file" accept="application/json,.json" hidden data-change="backupImport"></label>
+      <button class="btn primary" data-act="backupDownload">${icon('download')} Скачать копию</button>
+      ${canShare ? `<button class="btn" data-act="backupShare">${icon('share')} Отправить себе</button>` : ''}
+      <label class="btn ghost">${icon('upload')} Восстановить из файла<input type="file" accept="application/json,.json" hidden data-change="backupImport"></label>
     </div>
     <details class="more-f"><summary>Как перенести на другое устройство</summary><div class="small">Как перенести данные на другое устройство (например, с телефона на компьютер): скачай копию на одном → открой приложение на другом → «Восстановить из файла». Музыка в копию не входит — её нужно добавить заново.</div></details>
   </div>
 
-  <div class="card"><div class="card-h"><h2>🔔 Уведомления</h2></div>
+  <div class="card"><div class="card-h"><h2>Уведомления</h2></div>
     ${notif === 'granted' ? '<div class="ok">✓ Разрешены</div>' : notif === 'denied' ? '<div class="bad">Запрещены — включи в настройках сайта в браузере</div>' : notif === 'unsupported' ? '<div class="muted">Этот браузер не поддерживает уведомления</div>' : '<button class="btn" data-act="askNotif">Разрешить уведомления</button>'}
   </div>
 
-  <details class="card more-f"><summary><b>📲 Как установить на телефон</b></summary>
+  <details class="card more-f"><summary><b>Как установить на телефон</b></summary>
     <div class="small rules mt-s">
       <div><b>Android (Chrome):</b> открой сайт приложения → меню ⋮ → «Добавить на главный экран» / «Установить приложение».</div>
       <div><b>iPhone (Safari):</b> кнопка «Поделиться» → «На экран Домой».</div>
@@ -47,8 +48,8 @@ export function render() {
     </div>
   </details>
 
-  <div class="card"><div class="card-h"><h2>ℹ️ О приложении</h2></div>
-    <div class="meta" id="about-meta">LifeOS v1.0 · ${esc(estimate || 'считаю занятое место…')}</div>
+  <div class="card"><div class="card-h"><h2>О приложении</h2></div>
+    <div class="meta" id="about-meta">LifeOS · версия 6 · ${esc(estimate || 'считаю занятое место…')}</div>
     <button class="btn danger small mt" data-act="resetAll">Стереть все данные</button>
   </div>`;
 }
@@ -58,7 +59,7 @@ export function mount() {
     navigator.storage.estimate().then(e => {
       estimate = `занято ${(e.usage / 1048576).toFixed(1)} МБ`;
       const el = document.getElementById('about-meta');
-      if (el) el.textContent = 'LifeOS v1.0 · ' + estimate;
+      if (el) el.textContent = 'LifeOS · версия 6 · ' + estimate;
     }).catch(() => {});
   }
 }
