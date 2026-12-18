@@ -2,7 +2,7 @@
 import { state, todayKey, timeHM, addDays, save, commit, uid } from './store.js';
 import { startAlarm, stopAlarm } from './audio.js';
 import { notify, openModal, MOODS } from './ui.js';
-import { award } from './game.js';
+import { award, grant } from './game.js';
 import * as L from './logic.js';
 
 export const alarmHooks = { onRing() {}, onStop() {} };
@@ -91,8 +91,8 @@ export function endSleep() {
   const hours = L.sleepHours(entry);
   if (hours < 0.5) { commit(); return; } // случайное нажатие
   state.sleep.push(entry);
-  award(10, 'Сон записан', 'body');
-  if (hours >= 7 && hours <= 10) award(10, 'Выспался (7+ часов)', 'body');
+  grant('sleep:' + entry.id, 10, 'Сон записан', 'body');
+  if (hours >= 7 && hours <= 10) grant('slept:' + entry.id, 10, 'Выспался (7+ часов)', 'body');
   commit();
   askSleepQuality(entry);
 }

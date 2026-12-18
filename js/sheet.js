@@ -2,14 +2,14 @@
 import { todayKey, timeHM, uid } from './store.js';
 import { esc, openModal, toast, MOODS, ENERGY, fmtDate } from './ui.js';
 import { icon } from './icons.js';
-import { award } from './game.js';
+import { grant } from './game.js';
 import * as L from './logic.js';
 import { parseTask, addTask, PRIO } from './views/tasks.js';
 import { txModal } from './views/finance.js';
 import { sleepModal } from './views/sleep.js';
 import { actions as habitActions } from './views/habits.js';
 import { actions as sleepActions } from './views/sleep.js';
-import { actions as journalActions } from './views/journal.js';
+import { actions as journalActions, setMoodVal } from './views/journal.js';
 
 const TILES = [
   ['qTx', 'wallet', 'Трата', 'g2'],
@@ -63,7 +63,7 @@ function eventModal() {
       if (!text) return false;
       const d = L.dayEdit(k), first = !d.events.length;
       d.events.push({ id: uid(), t: timeHM(), text });
-      if (first) award(5, 'Событие записано', 'soul');
+      if (first) grant('event:' + k, 5, 'Событие записано', 'soul');
     },
   });
 }
@@ -76,9 +76,8 @@ function moodModal() {
     body: `<div class="field"><label class="lbl">Настроение</label>${row('mood', MOODS, d.mood)}</div>
       <div class="field"><label class="lbl">Энергия</label>${row('energy', ENERGY, d.energy)}</div>`,
     onSubmit: f => {
-      const de = L.dayEdit(k);
-      if (f.mood) { if (!de.mood && !de.moodAwarded) { de.moodAwarded = true; award(5, 'Настроение отмечено', 'soul'); } de.mood = +f.mood; }
-      if (f.energy) { if (!de.energy && !de.energyAwarded) { de.energyAwarded = true; award(5, 'Энергия отмечена', 'soul'); } de.energy = +f.energy; }
+      if (f.mood) setMoodVal(k, 'mood', +f.mood);
+      if (f.energy) setMoodVal(k, 'energy', +f.energy);
     },
   });
 }

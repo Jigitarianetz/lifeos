@@ -1,7 +1,7 @@
 import { state, todayKey, addDays, timeHM, uid } from '../store.js';
 import { esc, MOODS, ENERGY, fmtLong, bars, toast, openModal, closeModal, snapshot } from '../ui.js';
 import { icon } from '../icons.js';
-import { award } from '../game.js';
+import { grant, revoke } from '../game.js';
 import * as L from '../logic.js';
 
 let cur = null;
@@ -29,7 +29,7 @@ export function render() {
   return `
   <div class="month-nav"><button class="icon-btn" data-act="jDay" data-v="-1">‹</button><b class="cap">${k === t ? 'Сегодня, ' : ''}${fmtLong(k)}</b><button class="icon-btn" data-act="jDay" data-v="1" ${k >= t ? 'disabled' : ''}>›</button></div>
 
-  <div class="card"><div class="card-h"><h2>Настроение</h2></div>
+  <div class="card"><div class="card-h"><h2>Настроение</h2><span class="meta">повторное нажатие снимает отметку</span></div>
     <div class="mood-row">${MOODS.map((m, i) => `<button class="mood ${d.mood === i + 1 ? 'on' : ''}" data-act="setMood" data-v="${i + 1}" data-k="${k}">${m}</button>`).join('')}</div>
     <div class="card-h mt"><h2>Энергия</h2></div>
     <div class="mood-row">${ENERGY.map((m, i) => `<button class="mood ${d.energy === i + 1 ? 'on' : ''}" data-act="setEnergy" data-v="${i + 1}" data-k="${k}">${m}</button>`).join('')}</div>
@@ -58,21 +58,20 @@ export function render() {
   </div>`;
 }
 
+// Настроение и энергия: опыт даётся один раз за день и снимается, если отметку убрать
+export function setMoodVal(k, field, next) {
+  const d = L.dayEdit(k);
+  d[field] = typeof next === 'function' ? next(d) : next;
+  const key = `${field}:${k}`;
+  if (d[field]) grant(key, 5, field === 'mood' ? 'Настроение отмечено' : 'Энергия отмечена', 'soul');
+  else revoke(key);
+}
+
 export const actions = {
   jDay: ({ v }) => { const t = todayKey(); cur = addDays(cur || t, +v); if (cur >= t) cur = null; },
   // повторное нажатие на тот же смайлик снимает отметку
-  setMood: ({ v, k }) => {
-    const d = L.dayEdit(k);
-    if (d.mood === +v) { d.mood = 0; return; }
-    const first = !d.mood && !d.moodAwarded; d.mood = +v;
-    if (first) { d.moodAwarded = true; award(5, 'Настроение отмечено', 'soul'); }
-  },
-  setEnergy: ({ v, k }) => {
-    const d = L.dayEdit(k);
-    if (d.energy === +v) { d.energy = 0; return; }
-    const first = !d.energy && !d.energyAwarded; d.energy = +v;
-    if (first) { d.energyAwarded = true; award(5, 'Энергия отмечена', 'soul'); }
-  },
+  setMood: ({ v, k }) => setMoodVal(k, 'mood', d => (d.mood === +v ? 0 : +v)),
+  setEnergy: ({ v, k }) => setMoodVal(k, 'energy', d => (d.energy === +v ? 0 : +v)),
   tagToggle: ({ tag, k }) => {
     const d = L.dayEdit(k);
     d.tags = d.tags?.includes(tag) ? d.tags.filter(x => x !== tag) : [...(d.tags || []), tag];
@@ -92,7 +91,7 @@ export const actions = {
     const d = L.dayEdit(k);
     const first = !d.events.length;
     d.events.push({ id: uid(), t: k === todayKey() ? timeHM() : '—', text });
-    if (first) award(5, 'Событие записано', 'soul');
+    if (first) grant('event:' + k, 5, 'Событие записано', 'soul');
   },
   eventDel: ({ id, k }) => {
     const d = L.dayEdit(k), e = d.events.find(x => x.id === id);
@@ -100,6 +99,7 @@ export const actions = {
     closeModal();
     const u = snapshot();
     d.events = d.events.filter(x => x.id !== id);
+    if (!d.events.length) revoke('event:' + k, true);
     u('Событие удалено');
   },
   eventEdit: ({ id, k }) => {
@@ -118,7 +118,9 @@ export const actions = {
     const d = L.dayEdit(k);
     const was = !!(d.j.good || d.j.learn || d.j.grat);
     d.j[f] = el.value;
-    if (!was && (d.j.good || d.j.learn || d.j.grat) && !d.jAwarded) { d.jAwarded = true; award(10, 'Запись в дневнике', 'soul'); }
+    const now = !!(d.j.good || d.j.learn || d.j.grat);
+    if (!was && now) grant('journal:' + k, 10, 'Запись в дневнике', 'soul');
+    else if (was && !now) revoke('journal:' + k, true);
   },
   dictate: ({ target }, btn) => {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;

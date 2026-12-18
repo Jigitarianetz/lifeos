@@ -87,7 +87,7 @@ export function render() {
       ${B ? `<div class="bar"><i style="width:${Math.min(100, exp / B * 100)}%;background:${exp > B ? 'var(--bad)' : exp > B * 0.8 ? 'var(--warn)' : 'var(--acc2)'}"></i></div>` : ''}
       <span class="add-chip">${icon('plus')} Трата</span>
     </div>
-    <div class="card mood-card"><small>Как ты?</small>
+    <div class="card mood-card"><small>${mood ? 'Нажми ещё раз — снять' : 'Как ты?'}</small>
       <div class="face">${mood ? MOODS[mood - 1] : '🫥'}</div>
       <div class="mood-mini">${MOODS.map((m, i) => `<button class="${mood === i + 1 ? 'on' : ''}" data-act="setMood" data-v="${i + 1}" data-k="${t}" aria-label="Настроение ${i + 1} из 5">${m}</button>`).join('')}</div>
     </div>

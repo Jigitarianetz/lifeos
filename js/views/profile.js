@@ -55,8 +55,9 @@ export function render() {
     </div>
   </div>
 
-  <div class="card"><div class="card-h"><h2>История опыта</h2></div>
-    ${g.log.slice(-15).reverse().map(l => `<div class="item"><span class="muted small">${fmtDate(l.d)}</span><div class="grow ellipsis">${esc(l.r)}</div><b class="${l.xp > 0 ? 'ok' : 'bad'}">${l.xp > 0 ? '+' : ''}${l.xp}</b></div>`).join('') || '<div class="empty">Пока пусто</div>'}
+  <div class="card" id="history"><div class="card-h"><h2>За что начислено</h2></div>
+    <div class="meta mb">Каждое действие даёт награду один раз. Снимешь отметку или удалишь запись — опыт и монеты спишутся обратно.</div>
+    ${g.log.slice(-20).reverse().map(l => `<div class="item"><span class="muted small">${fmtDate(l.d)}</span><div class="grow ellipsis">${esc(l.r)}</div><b class="${l.xp > 0 ? 'ok' : 'bad'}">${l.xp > 0 ? '+' : ''}${l.xp} XP</b>${l.xp > 0 ? `<span class="muted small">🪙${Math.ceil(l.xp / 5)}</span>` : ''}</div>`).join('') || '<div class="empty">Пока пусто</div>'}
   </div>`;
 }
 

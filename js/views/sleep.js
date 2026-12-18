@@ -1,7 +1,7 @@
 import { state, todayKey, addDays, uid, pad } from '../store.js';
 import { esc, openModal, closeModal, bars, MOODS, daysPicker, WD, WD_ORDER, fmtDate, toast, snapshot } from '../ui.js';
 import { icon } from '../icons.js';
-import { award } from '../game.js';
+import { grant, revoke } from '../game.js';
 import * as L from '../logic.js';
 import * as AL from '../alarms.js';
 import { listTracks } from '../audio.js';
@@ -99,6 +99,7 @@ export const actions = {
     closeModal();
     const u = snapshot();
     state.sleep = state.sleep.filter(s => s.id !== id);
+    revoke('sleep:' + id, true); revoke('slept:' + id, true);
     u('Запись сна удалена');
   },
   sleepAdd: () => { sleepModal(null); return false; },
@@ -118,7 +119,7 @@ export function sleepModal(s) {
     onSubmit: d => {
       const bed = new Date(d.bed).getTime(), wake = new Date(d.wake).getTime();
       if (!(wake > bed) || wake - bed > 20 * 36e5) { toast('Проверь время сна', 'warn'); return false; }
-      if (isNew) { state.sleep.push({ id: uid(), bed, wake, q: +d.q || 0 }); award(10, 'Сон записан', 'body'); }
+      if (isNew) { const id = uid(); state.sleep.push({ id, bed, wake, q: +d.q || 0 }); grant('sleep:' + id, 10, 'Сон записан', 'body'); }
       else Object.assign(s, { bed, wake, q: +d.q || 0 });
     },
   });

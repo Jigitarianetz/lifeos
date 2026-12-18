@@ -1,7 +1,7 @@
 import { state, todayKey, addDays, uid, parseKey } from '../store.js';
 import { esc, openModal, closeModal, seg, bar, money, plural, daysPicker, WD, WD_ORDER, toast, num, snapshot, ring } from '../ui.js';
 import { icon } from '../icons.js';
-import { award, ATTRS, habitXp } from '../game.js';
+import { award, grant, revoke, ATTRS, habitXp } from '../game.js';
 import * as L from '../logic.js';
 
 let tab = 'good';
@@ -140,21 +140,20 @@ export const actions = {
     const h = state.habits.find(x => x.id === id);
     if (!h || k > todayKey()) return false;
     if (h.log[k]) {
-      const xp = habitXp(L.goodStreak(h).cur);
       delete h.log[k];
-      award(-xp, 'Отмена привычки', h.attr);
+      revoke(`habit:${h.id}:${k}`, true);
     } else {
       h.log[k] = true;
-      award(habitXp(L.goodStreak(h).cur), `${h.emoji || ''} ${h.name}`, h.attr);
+      grant(`habit:${h.id}:${k}`, habitXp(L.goodStreak(h).cur), `${h.emoji || ''} ${h.name}`, h.attr);
     }
   },
   habitHold: ({ id }) => {
     const h = state.habits.find(x => x.id === id);
     const t = todayKey();
     if (!h) return;
-    if (h.log[t]) { delete h.log[t]; award(-10, 'Отмена отметки', h.attr); return; }
+    if (h.log[t]) { delete h.log[t]; revoke(`hold:${h.id}:${t}`, true); return; }
     h.log[t] = true;
-    award(10, `Держусь без «${h.name}»`, h.attr);
+    grant(`hold:${h.id}:${t}`, 10, `Держусь без «${h.name}»`, h.attr);
     const d = L.cleanDays(h);
     h.ms ||= {};
     for (const m of L.MILESTONES) {

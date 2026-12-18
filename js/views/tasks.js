@@ -1,6 +1,6 @@
 import { state, todayKey, addDays, uid, commit, parseKey } from '../store.js';
 import { esc, openModal, closeModal, seg, fmtDate, snapshot, datePick, bindDatePick, toast } from '../ui.js';
-import { award, ATTRS } from '../game.js';
+import { grant, revoke, ATTRS } from '../game.js';
 import { advanceDate, taskSort } from '../logic.js';
 import { icon } from '../icons.js';
 
@@ -124,7 +124,7 @@ function setDone(x, done) {
   x.done = done;
   if (done) {
     x.doneAt = todayKey();
-    award(xp, 'Задача: ' + x.title, x.attr || 'disc');
+    grant('task:' + x.id, xp, 'Задача: ' + x.title, x.attr || 'disc');
     if (x.repeat && x.repeat !== 'none' && !x.childId) {
       const base = x.date && x.date > todayKey() ? x.date : todayKey();
       const next = x.repeat === 'day' ? addDays(base, 1) : x.repeat === 'week' ? addDays(base, 7) : advanceDate(base, 'month');
@@ -135,7 +135,7 @@ function setDone(x, done) {
     }
   } else {
     x.doneAt = null;
-    award(-xp, 'Отмена задачи', x.attr || 'disc');
+    revoke('task:' + x.id, true);
     // убираем следующий повтор, если его ещё не трогали
     const child = x.childId && state.tasks.find(c => c.id === x.childId);
     if (child && !child.done && !child.focusMin) state.tasks = state.tasks.filter(c => c.id !== child.id);

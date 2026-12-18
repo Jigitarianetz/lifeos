@@ -1,7 +1,7 @@
 import { state, todayKey, monthKey, uid, parseKey, daysBetween } from '../store.js';
 import { esc, openModal, closeModal, seg, bar, money, bars, fmtDate, num, toast, snapshot, datePick, bindDatePick } from '../ui.js';
 import { icon } from '../icons.js';
-import { award } from '../game.js';
+import { grant, revoke } from '../game.js';
 import * as L from '../logic.js';
 
 let tab = 'overview';
@@ -142,9 +142,10 @@ export function txModal(x, preset = {}) {
       if (amount <= 0) { toast('Введи сумму'); return false; }
       const data = { type: d.type, amount, cat: d.cat || (d.type === 'inc' ? 'incother' : 'other'), note: d.note.trim(), date: d.date || todayKey() };
       if (isNew) {
-        state.tx.push({ id: uid(), ts: Date.now(), ...data });
+        const id = uid();
+        state.tx.push({ id, ts: Date.now(), ...data });
         const todayCount = state.tx.filter(t => t.date === todayKey()).length;
-        if (todayCount <= 5) award(3, 'Операция записана', 'money');
+        if (todayCount <= 5) grant('tx:' + id, 3, 'Операция записана', 'money');
         const c = state.cats.find(c => c.id === data.cat);
         if (data.type === 'exp' && c?.limit) {
           const spent = L.byCat(L.monthTx(data.date.slice(0, 7)))[c.id] || 0;
@@ -203,6 +204,7 @@ export const actions = {
     closeModal();
     const u = snapshot();
     state.tx = state.tx.filter(t => t.id !== id);
+    revoke('tx:' + id, true);
     u(`Операция ${x.type === 'inc' ? '+' : '−'}${money(x.amount)} удалена`);
   },
   budgetEdit: () => {
@@ -240,9 +242,10 @@ export const actions = {
     const s = state.subs.find(x => x.id === id);
     if (!s) return;
     const u = snapshot();
-    state.tx.push({ id: uid(), ts: Date.now(), type: 'exp', amount: s.amount, cat: s.cat || 'comm', note: s.name, date: todayKey() });
+    const txId = uid();
+    state.tx.push({ id: txId, ts: Date.now(), type: 'exp', amount: s.amount, cat: s.cat || 'comm', note: s.name, date: todayKey() });
     s.next = L.advanceDate(s.next, s.period, s.anchor);
-    award(3, 'Платёж учтён', 'money');
+    grant('tx:' + txId, 3, 'Платёж учтён', 'money');
     u(`Оплачено: ${s.name} − ${money(s.amount)}. Дальше: ${fmtDate(s.next)}`);
   },
 };

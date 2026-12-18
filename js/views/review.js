@@ -1,6 +1,6 @@
 import { state, todayKey, addDays, parseKey } from '../store.js';
 import { esc, money, bars, MOODS, fmtDate, bar } from '../ui.js';
-import { award } from '../game.js';
+import { grant } from '../game.js';
 import * as L from '../logic.js';
 
 let off = 0;
@@ -84,6 +84,6 @@ export const actions = {
     const a = f.dataset.a;
     const was = state.weekly[a]?.saved;
     state.weekly[a] = { good: d.good, improve: d.improve, focus: d.focus, saved: true };
-    if (!was) award(30, 'Обзор недели', 'mind');
+    if (!was) grant('week:' + a, 30, 'Обзор недели', 'mind');
   },
 };

@@ -23,14 +23,35 @@ export function levelInfo(xp = state.game.xp) {
 
 const short = s => (s.length > 42 ? s.slice(0, 40) + '…' : s);
 
-export function award(xp, reason, attr) {
+// Каждая награда привязана к ключу действия (например «mood:2026-12-18»).
+// Одно действие = одна награда. Отменил действие — награда списывается обратно.
+export function grant(key, xp, reason, attr) {
+  const g = state.game;
+  g.once ||= {};
+  if (!xp || g.once[key]) return;
+  g.once[key] = { xp, attr, coins: Math.ceil(xp / 5) };
+  award(xp, reason, attr, key);
+}
+export function revoke(key, quiet = false, label = 'Отметка снята') {
+  const g = state.game, o = g.once?.[key];
+  if (!o) return;
+  delete g.once[key];
+  g.xp = Math.max(0, g.xp - o.xp);
+  if (o.attr && o.attr in g.attrs) g.attrs[o.attr] = Math.max(0, g.attrs[o.attr] - o.xp);
+  g.coins = Math.max(0, g.coins - o.coins);
+  g.log = g.log.filter(l => l.k !== key);
+  if (!quiet) toast(`${label} · −${o.xp} XP`);
+}
+export const hasGrant = key => !!state.game.once?.[key];
+
+export function award(xp, reason, attr, key) {
   if (!xp) return;
   const g = state.game;
   const before = levelInfo().level;
   g.xp = Math.max(0, g.xp + xp);
   if (attr && attr in g.attrs) g.attrs[attr] = Math.max(0, g.attrs[attr] + xp);
   g.coins = Math.max(0, g.coins + Math.sign(xp) * Math.ceil(Math.abs(xp) / 5));
-  g.log.push({ d: todayKey(), xp, r: reason });
+  g.log.push({ d: todayKey(), xp, r: reason, ...(key ? { k: key } : {}) });
   if (g.log.length > 1000) g.log.splice(0, g.log.length - 1000);
   if (xp > 0) toast(`+${xp} XP · ${short(reason)}`, 'xp');
   const after = levelInfo().level;
@@ -78,15 +99,25 @@ export function checkQuests() {
   const qs = todayQuests();
   const q = state.game.quests;
   for (const x of qs) {
-    if (!x.done && x.test(k)) {
+    const ok = x.test(k);
+    if (!x.done && ok) {
       q.done.push(x.id);
       state.game.questsDone = (state.game.questsDone || 0) + 1;
-      award(x.xp, 'Квест: ' + x.text, 'disc');
+      grant(`quest:${k}:${x.id}`, x.xp, 'Квест: ' + x.text, 'disc');
+    } else if (x.done && !ok && hasGrant(`quest:${k}:${x.id}`)) {
+      // условие квеста отменили — квест и его опыт снимаются
+      q.done = q.done.filter(id => id !== x.id);
+      state.game.questsDone = Math.max(0, (state.game.questsDone || 1) - 1);
+      revoke(`quest:${k}:${x.id}`, false, 'Квест снят');
     }
   }
-  if (!q.bonus && qs.length && qs.every(x => q.done.includes(x.id))) {
+  const all = qs.length && qs.every(x => q.done.includes(x.id));
+  if (!q.bonus && all) {
     q.bonus = true;
-    award(50, 'Все квесты дня выполнены!', 'soul');
+    grant(`qbonus:${k}`, 50, 'Все квесты дня выполнены!', 'soul');
+  } else if (q.bonus && !all && hasGrant(`qbonus:${k}`)) {
+    q.bonus = false;
+    revoke(`qbonus:${k}`, false, 'Бонус за квесты снят');
   }
 }
 
@@ -132,7 +163,11 @@ export function checkAchievements() {
     if (!a[x.id] && ok) {
       a[x.id] = todayKey();
       toast(`🏆 Достижение: ${x.e} ${x.n}`, 'level');
-      award(50, 'Достижение: ' + x.n, 'soul');
+      grant('ach:' + x.id, 50, 'Достижение: ' + x.n, 'soul');
+    } else if (a[x.id] && !ok && hasGrant('ach:' + x.id)) {
+      // достижение получено случайно и действие отменено — снимаем
+      delete a[x.id];
+      revoke('ach:' + x.id, true);
     }
   }
 }
