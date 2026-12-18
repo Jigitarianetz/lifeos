@@ -1,0 +1,98 @@
+// Хранилище: всё состояние приложения живёт в localStorage одним JSON.
+const KEY = 'lifeos.v1';
+
+export const hooks = { refresh() {} };
+
+export const pad = n => String(n).padStart(2, '0');
+export const dateKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+export const todayKey = () => dateKey(new Date());
+export const parseKey = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
+export const addDays = (k, n) => { const d = parseKey(k); d.setDate(d.getDate() + n); return dateKey(d); };
+export const daysBetween = (a, b) => Math.round((parseKey(b) - parseKey(a)) / 864e5);
+export const monthKey = (k = todayKey()) => k.slice(0, 7);
+export const timeHM = (d = new Date()) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+
+export const DEFAULT_CATS = [
+  { id: 'food', name: 'Продукты', emoji: '🛒', limit: 0 },
+  { id: 'cafe', name: 'Кафе и еда вне дома', emoji: '☕', limit: 0 },
+  { id: 'transport', name: 'Транспорт', emoji: '🚕', limit: 0 },
+  { id: 'home', name: 'Жильё и коммуналка', emoji: '🏠', limit: 0 },
+  { id: 'shop', name: 'Покупки', emoji: '🛍️', limit: 0 },
+  { id: 'health', name: 'Здоровье', emoji: '💊', limit: 0 },
+  { id: 'fun', name: 'Развлечения', emoji: '🎮', limit: 0 },
+  { id: 'comm', name: 'Связь и подписки', emoji: '📱', limit: 0 },
+  { id: 'edu', name: 'Обучение', emoji: '📚', limit: 0 },
+  { id: 'gift', name: 'Подарки', emoji: '🎁', limit: 0 },
+  { id: 'bad', name: 'Вредные привычки', emoji: '🚬', limit: 0 },
+  { id: 'other', name: 'Другое', emoji: '📦', limit: 0 },
+];
+export const DEFAULT_INC = [
+  { id: 'salary', name: 'Зарплата', emoji: '💼' },
+  { id: 'side', name: 'Подработка', emoji: '💸' },
+  { id: 'giftin', name: 'Подарок', emoji: '🎁' },
+  { id: 'incother', name: 'Другое', emoji: '➕' },
+];
+
+function defaults() {
+  return {
+    version: 1,
+    created: todayKey(),
+    settings: {
+      name: '', currency: 'сом', monthlyBudget: 0,
+      pomo: { work: 25, short: 5, long: 15, every: 4, autoNext: true },
+      lastBackup: null, noiseVol: 0.4, musicVol: 0.7,
+    },
+    tasks: [], habits: [], tx: [],
+    cats: DEFAULT_CATS.map(c => ({ ...c })), incCats: DEFAULT_INC.map(c => ({ ...c })),
+    subs: [], days: {}, customTags: [],
+    sleep: [], sleepSession: null, alarms: [],
+    focusLog: [],
+    pomoRun: { phase: 'work', running: false, endAt: 0, remaining: null, cycle: 0, taskId: null },
+    game: {
+      xp: 0, coins: 0, attrs: { body: 0, mind: 0, disc: 0, money: 0, soul: 0 },
+      log: [], ach: {}, freezes: 1, questsDone: 0,
+      quests: { date: null, ids: [], done: [], bonus: false },
+      rewards: [
+        { id: 'r1', name: 'Серия любимого сериала', emoji: '📺', cost: 60 },
+        { id: 'r2', name: 'Вкусный десерт', emoji: '🍰', cost: 80 },
+        { id: 'r3', name: 'Час игр без чувства вины', emoji: '🎮', cost: 120 },
+      ],
+      purchases: [],
+    },
+    weekly: {},
+  };
+}
+
+function migrate(s) {
+  const d = defaults();
+  for (const k of Object.keys(d)) if (s[k] === undefined) s[k] = d[k];
+  s.settings = { ...d.settings, ...s.settings, pomo: { ...d.settings.pomo, ...(s.settings.pomo || {}) } };
+  s.game = { ...d.game, ...s.game, attrs: { ...d.game.attrs, ...(s.game.attrs || {}) } };
+  s.pomoRun = { ...d.pomoRun, ...s.pomoRun };
+  return s;
+}
+
+function load() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) return migrate(JSON.parse(raw));
+  } catch (e) { console.error('Не удалось прочитать данные', e); }
+  return defaults();
+}
+
+export const state = load();
+
+export function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(state)); }
+  catch (e) { console.error('Не удалось сохранить', e); }
+}
+export function commit() { save(); hooks.refresh(); }
+
+export function replaceState(next) {
+  const m = migrate(next);
+  for (const k of Object.keys(state)) delete state[k];
+  Object.assign(state, m);
+  save();
+}
+export function resetState() { replaceState(defaults()); }

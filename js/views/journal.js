@@ -1,0 +1,116 @@
+import { state, todayKey, addDays, timeHM, uid } from '../store.js';
+import { esc, MOODS, fmtLong, bars, toast, openModal } from '../ui.js';
+import { award } from '../game.js';
+import * as L from '../logic.js';
+
+let cur = null;
+const ENERGY = ['🪫', '😪', '🙂', '⚡', '🚀'];
+export const TAGS = ['🏃 Спорт', '🌳 Прогулка', '🧘 Медитация', '📚 Чтение', '👥 Друзья', '👨‍👩‍👧 Семья', '❤️ Свидание', '💼 Много работы', '😤 Конфликт', '📱 Много соцсетей', '☕ Много кофе', '🍷 Алкоголь', '🍔 Фастфуд', '🤒 Болезнь', '🎉 Праздник', '💸 Крупная трата', '🌧️ Плохая погода', '🛌 Поздно лёг'];
+const PROMPTS = [
+  ['good', '✨ Что сегодня было хорошего?'],
+  ['learn', '💡 Что я понял или чему научился?'],
+  ['grat', '🙏 За что я благодарен?'],
+  ['note', '📝 Свободные мысли'],
+];
+
+const mic = target => `<button type="button" class="icon-btn mic" data-act="dictate" data-target="${target}" title="Надиктовать голосом">🎤</button>`;
+
+export function render() {
+  const t = todayKey();
+  const k = cur || t;
+  const d = L.dayGet(k);
+  const tags = [...new Set([...TAGS, ...state.customTags, ...(d.tags || [])])];
+  const ins = L.insights();
+  const moodChart = [];
+  for (let i = 29; i >= 0; i--) {
+    const dk = addDays(t, -i), m = L.dayGet(dk).mood;
+    moodChart.push({ label: dk, short: i % 7 === 0 ? dk.slice(8) : '', value: m, color: ['', '#ff5d6c', '#f5b041', '#8b93a3', '#4fd1c5', '#3ecf8e'][m] });
+  }
+  return `
+  <div class="month-nav"><button class="icon-btn" data-act="jDay" data-v="-1">‹</button><b class="cap">${k === t ? 'Сегодня, ' : ''}${fmtLong(k)}</b><button class="icon-btn" data-act="jDay" data-v="1" ${k >= t ? 'disabled' : ''}>›</button></div>
+
+  <div class="card"><div class="card-h"><h2>Настроение</h2></div>
+    <div class="mood-row">${MOODS.map((m, i) => `<button class="mood ${d.mood === i + 1 ? 'on' : ''}" data-act="setMood" data-v="${i + 1}" data-k="${k}">${m}</button>`).join('')}</div>
+    <div class="card-h mt"><h2>Энергия</h2></div>
+    <div class="mood-row">${ENERGY.map((m, i) => `<button class="mood ${d.energy === i + 1 ? 'on' : ''}" data-act="setEnergy" data-v="${i + 1}" data-k="${k}">${m}</button>`).join('')}</div>
+  </div>
+
+  <div class="card"><div class="card-h"><h2>🏷️ Что было в этот день</h2><button class="btn small ghost" data-act="tagNew">＋ Свой</button></div>
+    <div class="chips">${tags.map(tg => `<button class="chip ${d.tags?.includes(tg) ? 'on' : ''}" data-act="tagToggle" data-tag="${esc(tg)}" data-k="${k}">${esc(tg)}</button>`).join('')}</div>
+    <div class="meta mt-s">Теги нужны, чтобы потом увидеть, что поднимает или портит тебе настроение.</div>
+  </div>
+
+  <div class="card"><div class="card-h"><h2>📌 События дня</h2></div>
+    <form class="quick" data-form="eventAdd" data-k="${k}"><input id="ev-text" name="text" placeholder="Что произошло? Можно надиктовать 🎤" autocomplete="off">${mic('#ev-text')}<button class="btn primary">+</button></form>
+    ${(d.events || []).length ? d.events.map(e => `<div class="item"><span class="muted small">${esc(e.t)}</span><div class="grow">${esc(e.text)}</div><button class="icon-btn" data-act="eventDel" data-id="${e.id}" data-k="${k}">✕</button></div>`).join('') : '<div class="empty">Записывай важное: встречи, разговоры, что съел, что тебя задело или порадовало.</div>'}
+  </div>
+
+  <div class="card"><div class="card-h"><h2>📖 Дневник</h2></div>
+    ${PROMPTS.map(([f, q]) => `<div class="field"><div class="row"><label class="lbl grow">${q}</label>${mic('#j-' + f)}</div><textarea id="j-${f}" rows="${f === 'note' ? 4 : 2}" data-input="jField" data-f="${f}" data-k="${k}">${esc(d.j?.[f] || '')}</textarea></div>`).join('')}
+    <div class="meta">Сохраняется автоматически.</div>
+  </div>
+
+  <div class="card"><div class="card-h"><h2>🔍 Что на меня влияет</h2></div>
+    ${bars(moodChart, { h: 80, fmt: v => MOODS[v - 1] || '' })}
+    ${!ins.enough ? `<div class="empty">Отмечай настроение и теги хотя бы 4–5 дней — здесь появятся выводы. Сейчас дней: ${ins.count}.</div>` :
+    `<div class="meta mb">Среднее настроение: <b>${ins.all.toFixed(1)}</b> из 5. Ниже — как меняется настроение в дни с этим фактором.</div>
+      ${ins.list.length ? ins.list.slice(0, 10).map(x => `<div class="item"><div class="grow">${esc(x.label)} <span class="muted small">(${x.n} дн.)</span></div><b class="${x.diff >= 0 ? 'ok' : 'bad'}">${x.diff >= 0 ? '▲ +' : '▼ '}${x.diff.toFixed(1)}</b></div>`).join('') : '<div class="empty">Пока мало разных дней для сравнения.</div>'}`}
+  </div>`;
+}
+
+export const actions = {
+  jDay: ({ v }) => { const t = todayKey(); cur = addDays(cur || t, +v); if (cur >= t) cur = null; },
+  setMood: ({ v, k }) => {
+    const d = L.dayEdit(k); const first = !d.mood; d.mood = +v;
+    if (first) award(5, 'Настроение отмечено', 'soul');
+  },
+  setEnergy: ({ v, k }) => { const d = L.dayEdit(k); const first = !d.energy; d.energy = +v; if (first) award(5, 'Энергия отмечена', 'soul'); },
+  tagToggle: ({ tag, k }) => {
+    const d = L.dayEdit(k);
+    d.tags = d.tags?.includes(tag) ? d.tags.filter(x => x !== tag) : [...(d.tags || []), tag];
+  },
+  tagNew: () => {
+    openModal({
+      title: 'Свой тег',
+      body: '<div class="field"><label class="lbl">Например: «🎸 Репетиция» или «🍬 Сладкое»</label><input name="t" autofocus maxlength="30"></div>',
+      onSubmit: d => { const t = d.t.trim(); if (!t) return false; if (!state.customTags.includes(t)) state.customTags.push(t); },
+    });
+    return false;
+  },
+  eventAdd: (data, f) => {
+    const text = (data.text || '').trim();
+    if (!text) return false;
+    const k = f.dataset.k;
+    const d = L.dayEdit(k);
+    const first = !d.events.length;
+    d.events.push({ id: uid(), t: k === todayKey() ? timeHM() : '—', text });
+    if (first) award(5, 'Событие записано', 'soul');
+  },
+  eventDel: ({ id, k }) => { const d = L.dayEdit(k); d.events = d.events.filter(e => e.id !== id); },
+  jField: ({ f, k }, el) => {
+    const d = L.dayEdit(k);
+    const was = !!(d.j.good || d.j.learn || d.j.grat);
+    d.j[f] = el.value;
+    if (!was && (d.j.good || d.j.learn || d.j.grat) && !d.jAwarded) { d.jAwarded = true; award(10, 'Запись в дневнике', 'soul'); }
+  },
+  dictate: ({ target }, btn) => {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) { toast('Голосовой ввод тут не поддерживается. Нажми 🎤 на клавиатуре телефона — это тоже работает.', 'warn'); return false; }
+    const el = document.querySelector(target);
+    if (!el) return false;
+    const rec = new SR();
+    rec.lang = 'ru-RU'; rec.interimResults = true; rec.continuous = false;
+    const base = el.value ? el.value.trimEnd() + ' ' : '';
+    btn.classList.add('rec');
+    rec.onresult = e => {
+      let s = '';
+      for (const r of e.results) s += r[0].transcript;
+      el.value = base + s;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    rec.onerror = e => toast('Микрофон: ' + (e.error === 'not-allowed' ? 'нет доступа — разреши в браузере' : e.error), 'warn');
+    rec.onend = () => btn.classList.remove('rec');
+    try { rec.start(); } catch { btn.classList.remove('rec'); }
+    return false;
+  },
+};
