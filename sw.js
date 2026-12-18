@@ -1,5 +1,5 @@
 // Service worker: приложение работает без интернета. При обновлении файлов поменяй VERSION.
-const VERSION = 'lifeos-v3';
+const VERSION = 'lifeos-v4';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',
   'js/app.js', 'js/store.js', 'js/icons.js', 'js/sheet.js', 'js/ui.js', 'js/logic.js', 'js/game.js', 'js/audio.js', 'js/pomo.js', 'js/alarms.js', 'js/overlays.js',

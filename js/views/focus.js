@@ -56,7 +56,6 @@ export function render() {
   <div class="card"><div class="card-h"><h2>🎧 Фоновые звуки</h2>${curNoise ? '<button class="btn small ghost" data-act="noiseStop">Стоп</button>' : ''}</div>
     <div class="chips">${Object.entries(A.NOISES).map(([k, n]) => `<button class="chip ${curNoise === k ? 'on' : ''}" data-act="noise" data-v="${k}">${n}</button>`).join('')}</div>
     <div class="row gap mt-s"><span>🔉</span><input type="range" min="0" max="1" step="0.01" value="${state.settings.noiseVol}" data-input="noiseVol"></div>
-    <div class="meta">Звуки генерируются прямо в приложении и работают без интернета. Можно включить вместе с музыкой.</div>
   </div>
 
   <div class="card"><div class="card-h"><h2>🎵 Моя музыка</h2><label class="btn small primary">＋ Добавить<input type="file" accept="audio/*" multiple hidden data-change="musAdd"></label></div>

@@ -1,6 +1,6 @@
 import { state, todayKey, addDays, uid, commit, parseKey } from '../store.js';
 import { esc, openModal, closeModal, seg, fmtDate, snapshot, datePick, bindDatePick, toast } from '../ui.js';
-import { grant, revoke, ATTRS } from '../game.js';
+import { grant, revoke, ATTRS, gameOn } from '../game.js';
 import { advanceDate, taskSort } from '../logic.js';
 import { icon } from '../icons.js';
 
@@ -100,13 +100,15 @@ export function taskModal(x, preset = {}) {
     body: `
       <div class="field"><input name="title" value="${esc(x.title)}" required autofocus class="title-input" placeholder="Что сделать?"></div>
       <div class="field"><label class="lbl">Когда</label>${datePick('date', x.date)}</div>
-      <div class="field"><label class="lbl">Время (необязательно)</label><input type="time" name="time" value="${x.time || ''}"></div>
       <div class="field"><label class="lbl">Важность</label><div class="seg type-seg">${Object.entries(PRIO).map(([k, p]) => `<label><input type="radio" name="priority" value="${k}" ${+k === +x.priority ? 'checked' : ''}><span><i class="pdot" style="background:${p.c}"></i>${p.n}</span></label>`).join('')}</div></div>
-      <div class="grid2">
-        <div class="field"><label class="lbl">Сфера (куда пойдёт опыт)</label><select name="attr">${Object.entries(ATTRS).map(([k, a]) => `<option value="${k}" ${k === x.attr ? 'selected' : ''}>${a.e} ${a.n}</option>`).join('')}</select></div>
-        <div class="field"><label class="lbl">Повтор</label><select name="repeat">${Object.entries(REPEAT).map(([k, n]) => `<option value="${k}" ${k === (x.repeat || 'none') ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
-      </div>
-      <div class="field"><label class="lbl">Заметка</label><textarea name="note" rows="2" placeholder="Детали, ссылки, подзадачи">${esc(x.note || '')}</textarea></div>
+      <details class="more-f" ${x.time || x.note || (x.repeat && x.repeat !== 'none') ? 'open' : ''}><summary>Время, повтор, заметка</summary>
+        <div class="grid2">
+          <div class="field"><label class="lbl">Время</label><input type="time" name="time" value="${x.time || ''}"></div>
+          <div class="field"><label class="lbl">Повтор</label><select name="repeat">${Object.entries(REPEAT).map(([k, n]) => `<option value="${k}" ${k === (x.repeat || 'none') ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+        </div>
+        <div class="field"><label class="lbl">Заметка</label><textarea name="note" rows="2" placeholder="Детали, ссылки">${esc(x.note || '')}</textarea></div>
+        ${gameOn() ? `<div class="field"><label class="lbl">Сфера</label><select name="attr">${Object.entries(ATTRS).map(([k, a]) => `<option value="${k}" ${k === x.attr ? 'selected' : ''}>${a.e} ${a.n}</option>`).join('')}</select></div>` : `<input type="hidden" name="attr" value="${x.attr || 'disc'}">`}
+      </details>
       ${isNew ? '' : `<div class="row gap"><button type="button" class="btn soft grow" data-act="taskToggle" data-id="${x.id}" data-close>${icon('check')} ${x.done ? 'Вернуть в работу' : 'Выполнено'}</button><button type="button" class="btn danger" data-act="taskDelete" data-id="${x.id}">${icon('trash')}</button></div>`}`,
     onOpen: bindDatePick,
     onSubmit: d => {

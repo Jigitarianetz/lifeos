@@ -27,7 +27,7 @@ export function render() {
     ${sess ? `<div class="big-emoji">😴</div><h2>Ты спишь с ${hm(sess.start)}</h2>
       <div class="row center gap mt"><button class="btn primary" data-act="nightOn">🌙 Ночной экран</button><button class="btn" data-act="wakeUp">☀️ Я проснулся</button></div>`
     : `<div class="big-emoji">🌙</div><h2>Ложишься спать?</h2>
-      <p class="muted small">Ночной режим покажет часы, не даст экрану погаснуть, запишет сон и надёжно разбудит. Поставь телефон на зарядку.</p>
+      <p class="muted small">Запишет сон и разбудит. Телефон — на зарядку.</p>
       <button class="btn primary big" data-act="nightOn">🌙 Лечь спать</button>`}
     ${next ? `<div class="meta mt">Ближайший будильник: <b>${next.at.toTimeString().slice(0, 5)}</b> (${AL.untilText(next.at)})</div>` : ''}
   </div>
@@ -37,7 +37,7 @@ export function render() {
       <div class="item"><div class="grow clickable" data-act="alarmEdit" data-id="${a.id}"><div class="alarm-time ${a.on ? '' : 'muted'}">${a.time}</div><div class="meta">${esc(a.label || 'Будильник')} · ${daysText(a)}${a.sound && a.sound !== 'melody' ? ' · 🎵' : ''}</div></div>
       <button class="switch ${a.on ? 'on' : ''}" data-act="alarmToggle" data-id="${a.id}" aria-label="Вкл/выкл"><i></i></button></div>`).join('')
     : '<div class="empty">Будильников пока нет</div>'}
-    <div class="note">⚠️ Будильник звонит, пока приложение открыто. Надёжнее всего — включить «Лечь спать»: экран не погаснет, и звонок точно сработает.</div>
+    <div class="meta mt-s">Звонит, только пока приложение открыто — включай «Лечь спать».</div>
   </div>
 
   <div class="card"><div class="card-h"><h2>😴 Сон</h2><button class="btn small ghost" data-act="sleepAdd">＋ Вручную</button></div>
@@ -46,7 +46,6 @@ export function render() {
       <div class="mini"><b>${avgQ ? MOODS[Math.round(avgQ) - 1] : '—'}</b><span>качество</span></div>
       <div class="mini"><b>${state.sleep.length}</b><span>записей</span></div>
     </div>
-    ${avgH && avgH < 7 ? '<div class="note">Взрослым обычно нужно 7–9 часов. Попробуй лечь на 30 минут раньше.</div>' : ''}
     ${bars(chart, { h: 100, fmt: v => v + 'ч' })}
     ${state.sleep.slice().sort((a, b) => b.wake - a.wake).slice(0, 10).map(s => `<div class="item"><div class="grow clickable" data-act="sleepEdit" data-id="${s.id}"><div class="ttl">${fmtDate(L.dateOf(s.wake))}: ${hm(s.bed)} → ${hm(s.wake)}</div><div class="meta">${L.sleepHours(s).toFixed(1)} ч ${s.q ? '· ' + MOODS[s.q - 1] : ''}</div></div><button class="icon-btn" data-act="sleepDel" data-id="${s.id}" aria-label="Удалить запись">${icon('trash')}</button></div>`).join('')}
   </div>`;
@@ -63,7 +62,7 @@ async function alarmModal(a) {
       <div class="field"><label class="lbl">Подпись</label><input name="label" value="${esc(a.label)}" placeholder="Подъём, тренировка…"></div>
       <div class="field"><label class="lbl">Дни (ничего не выбрано — один раз)</label>${daysPicker('days', a.days || [])}</div>
       <div class="field"><label class="lbl">Звук</label><select name="sound"><option value="melody">🎶 Мягкая мелодия (нарастает)</option>${tracks.map(t => `<option value="${t.id}" ${a.sound === t.id ? 'selected' : ''}>🎵 ${esc(t.name)}</option>`).join('')}</select>
-      ${tracks.length ? '' : '<div class="meta">Свою песню можно добавить во вкладке «Фокус» → «Моя музыка».</div>'}</div>
+      </div>
       ${isNew ? '' : `<div class="row gap"><button type="button" class="btn small ghost" data-act="alarmTest" data-id="${a.id}">▶ Проверить звук</button><button type="button" class="btn danger small" data-act="alarmDelete" data-id="${a.id}">Удалить</button></div>`}`,
     onSubmit: (d, f) => {
       const data = { time: d.time || '07:00', label: d.label.trim(), days: new FormData(f).getAll('days').map(Number), sound: d.sound, on: true, snoozeUntil: null, lastFired: null };

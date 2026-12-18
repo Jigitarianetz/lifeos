@@ -1,5 +1,5 @@
 import { state, save, hooks } from './store.js';
-import { levelInfo, checkQuests, checkAchievements, applyFreezes } from './game.js';
+import { levelInfo, checkQuests, checkAchievements, applyFreezes, gameOn } from './game.js';
 import { buzz, resetModal } from './ui.js';
 import { icon } from './icons.js';
 import * as P from './pomo.js';
@@ -26,6 +26,7 @@ const IN_MORE = ['habits', 'journal', 'sleep', 'review', 'profile', 'settings'];
 const actions = Object.assign({}, ...Object.values(ROUTES).map(v => v.actions || {}), overlays.actions, sheet.actions);
 actions.txNew = finance.actions.txNew;
 actions.wakeUp = sleep.actions.wakeUp;
+actions.toggleGame = () => { state.settings.game = !gameOn(); };
 actions.toggleTheme = () => {
   const order = ['auto', 'dark', 'light'];
   state.settings.theme = order[(order.indexOf(state.settings.theme || 'auto') + 1) % 3];
@@ -72,10 +73,10 @@ function renderTop() {
   const C = 2 * Math.PI * 16;
   document.getElementById('topbar').innerHTML = `<div class="top-in">
     ${sub ? `<a href="#more" class="icon-btn" aria-label="Назад">${icon('back')}</a>`
-      : `<a href="#profile" class="lvl" aria-label="Уровень ${lv.level}"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="16" class="rbg"/><circle cx="18" cy="18" r="16" class="rfg" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - lv.pct)}"/></svg><b>${lv.level}</b></a>`}
+      : !gameOn() ? '<span class="lvl-gap"></span>' : `<a href="#profile" class="lvl" aria-label="Уровень ${lv.level}"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="16" class="rbg"/><circle cx="18" cy="18" r="16" class="rfg" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - lv.pct)}"/></svg><b>${lv.level}</b></a>`}
     <div class="grow top-title">${route === 'today' ? '' : TITLES[route]}</div>
     <a href="#focus" id="top-pomo" class="pill pomo-pill" hidden></a>
-    <a href="#profile" class="pill coin-pill">🪙 ${state.game.coins}</a>
+    ${gameOn() ? `<a href="#profile" class="pill coin-pill">🪙 ${state.game.coins}</a>` : ''}
     <a href="#more" class="icon-btn ${route === 'more' ? 'on' : ''}" aria-label="Все разделы">${icon('grid')}</a></div>`;
   updateTopPomo();
 }
@@ -196,6 +197,7 @@ function endSwipe() {
   el.classList.remove('dragging', 'armed');
   const name = dx > 80 ? el.dataset.swipeR : dx < -80 ? el.dataset.swipeL : null;
   if (!name || !actions[name]) { inner.style.transform = ''; return; }
+  localStorage.setItem('lifeos.swiped', '1');
   inner.style.transform = `translateX(${dx > 0 ? 110 : -110}%)`;
   if (dx > 0 && !el.querySelector('.check.on')) { const r = el.getBoundingClientRect(); confetti(r.left + 40, r.top + r.height / 2); buzz(12); }
   setTimeout(() => handle(actions[name](el.dataset, el)), 180);

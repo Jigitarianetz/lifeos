@@ -14,7 +14,9 @@ const TILES = [
 const THEME = { auto: 'Как в системе', dark: 'Тёмная', light: 'Светлая' };
 
 export function render() {
-  return `<div class="tile-grid">${TILES.map(([r, ic, n, g, sub], i) => `<a class="tile card" href="#${r}" style="animation-delay:${i * 0.035}s"><span class="qi ${g}">${icon(ic)}</span><div class="ttl">${n}</div><div class="meta">${sub()}</div></a>`).join('')}</div>
-  <button class="card row theme-row" data-act="toggleTheme"><span class="qi g7">${icon('sunMoon')}</span><span class="grow left"><span class="ttl">Тема</span><span class="meta block">${THEME[state.settings.theme || 'auto']}</span></span>${icon('next')}</button>`;
+  const on = state.settings.game !== false;
+  return `<div class="tile-grid">${TILES.filter(t => on || t[0] !== 'profile').map(([r, ic, n, g, sub], i) => `<a class="tile card" href="#${r}" style="animation-delay:${i * 0.035}s"><span class="qi ${g}">${icon(ic)}</span><div class="ttl">${n}</div><div class="meta">${sub()}</div></a>`).join('')}</div>
+  <button class="card row theme-row" data-act="toggleTheme"><span class="qi g7">${icon('sunMoon')}</span><span class="grow left"><span class="ttl">Тема</span><span class="meta block">${THEME[state.settings.theme || 'auto']}</span></span>${icon('next')}</button>
+  <button class="card row theme-row" data-act="toggleGame" aria-pressed="${on}"><span class="qi g1">${icon('trophy')}</span><span class="grow left"><span class="ttl">Игра</span><span class="meta block">${on ? 'опыт, монеты, квесты' : 'выключена — только дела'}</span></span><span class="switch ${on ? 'on' : ''}"><i></i></span></button>`;
 }
 export const actions = {};

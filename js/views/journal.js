@@ -29,7 +29,7 @@ export function render() {
   return `
   <div class="month-nav"><button class="icon-btn" data-act="jDay" data-v="-1">‹</button><b class="cap">${k === t ? 'Сегодня, ' : ''}${fmtLong(k)}</b><button class="icon-btn" data-act="jDay" data-v="1" ${k >= t ? 'disabled' : ''}>›</button></div>
 
-  <div class="card"><div class="card-h"><h2>Настроение</h2><span class="meta">повторное нажатие снимает отметку</span></div>
+  <div class="card"><div class="card-h"><h2>Настроение</h2></div>
     <div class="mood-row">${MOODS.map((m, i) => `<button class="mood ${d.mood === i + 1 ? 'on' : ''}" data-act="setMood" data-v="${i + 1}" data-k="${k}">${m}</button>`).join('')}</div>
     <div class="card-h mt"><h2>Энергия</h2></div>
     <div class="mood-row">${ENERGY.map((m, i) => `<button class="mood ${d.energy === i + 1 ? 'on' : ''}" data-act="setEnergy" data-v="${i + 1}" data-k="${k}">${m}</button>`).join('')}</div>
@@ -37,7 +37,6 @@ export function render() {
 
   <div class="card"><div class="card-h"><h2>🏷️ Что было в этот день</h2><button class="btn small ghost" data-act="tagNew">＋ Свой</button></div>
     <div class="chips">${tags.map(tg => `<button class="chip ${d.tags?.includes(tg) ? 'on' : ''}" data-act="tagToggle" data-tag="${esc(tg)}" data-k="${k}">${esc(tg)}</button>`).join('')}</div>
-    <div class="meta mt-s">Теги нужны, чтобы потом увидеть, что поднимает или портит тебе настроение.</div>
   </div>
 
   <div class="card"><div class="card-h"><h2>📌 События дня</h2></div>
@@ -47,7 +46,6 @@ export function render() {
 
   <div class="card"><div class="card-h"><h2>📖 Дневник</h2></div>
     ${PROMPTS.map(([f, q]) => `<div class="field"><div class="row"><label class="lbl grow">${q}</label>${mic('#j-' + f)}</div><textarea id="j-${f}" rows="${f === 'note' ? 4 : 2}" data-input="jField" data-f="${f}" data-k="${k}">${esc(d.j?.[f] || '')}</textarea></div>`).join('')}
-    <div class="meta">Сохраняется автоматически.</div>
   </div>
 
   <div class="card"><div class="card-h"><h2>🔍 Что на меня влияет</h2></div>

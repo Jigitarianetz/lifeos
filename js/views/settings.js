@@ -24,29 +24,28 @@ export function render() {
   </div>
 
   <div class="card"><div class="card-h"><h2>💾 Резервная копия</h2></div>
-    <p class="small">Все данные хранятся <b>только на этом устройстве</b>, в памяти браузера. Чтобы ничего не потерять (смена телефона, очистка браузера) — регулярно сохраняй копию: это один файл .json.</p>
+    <p class="small">Данные хранятся только на этом устройстве. Сохраняй копию раз в неделю.</p>
     <div class="meta mb">Последняя копия: ${lb ? `<b class="${age > 7 ? 'warn' : 'ok'}">${fmtDate(lb)}</b>` : '<b class="bad">ещё не делалась</b>'}</div>
     <div class="row gap wrap">
       <button class="btn primary" data-act="backupDownload">⬇️ Скачать копию</button>
       ${canShare ? '<button class="btn" data-act="backupShare">📤 Отправить в Telegram / Диск</button>' : ''}
       <label class="btn ghost">⬆️ Восстановить из файла<input type="file" accept="application/json,.json" hidden data-change="backupImport"></label>
     </div>
-    <div class="note">Как перенести данные на другое устройство (например, с телефона на компьютер): скачай копию на одном → открой приложение на другом → «Восстановить из файла». Музыка в копию не входит — её нужно добавить заново.</div>
+    <details class="more-f"><summary>Как перенести на другое устройство</summary><div class="small">Как перенести данные на другое устройство (например, с телефона на компьютер): скачай копию на одном → открой приложение на другом → «Восстановить из файла». Музыка в копию не входит — её нужно добавить заново.</div></details>
   </div>
 
   <div class="card"><div class="card-h"><h2>🔔 Уведомления</h2></div>
-    <p class="small">Нужны, чтобы помодоро и будильник могли подать сигнал, когда ты в другой вкладке.</p>
     ${notif === 'granted' ? '<div class="ok">✓ Разрешены</div>' : notif === 'denied' ? '<div class="bad">Запрещены — включи в настройках сайта в браузере</div>' : notif === 'unsupported' ? '<div class="muted">Этот браузер не поддерживает уведомления</div>' : '<button class="btn" data-act="askNotif">Разрешить уведомления</button>'}
   </div>
 
-  <div class="card"><div class="card-h"><h2>📲 Установка на телефон</h2></div>
-    <div class="small rules">
+  <details class="card more-f"><summary><b>📲 Как установить на телефон</b></summary>
+    <div class="small rules mt-s">
       <div><b>Android (Chrome):</b> открой сайт приложения → меню ⋮ → «Добавить на главный экран» / «Установить приложение».</div>
       <div><b>iPhone (Safari):</b> кнопка «Поделиться» → «На экран Домой».</div>
       <div><b>Компьютер (Chrome / Edge):</b> значок установки ⊕ в адресной строке.</div>
       <div>После установки приложение открывается как обычное, без адресной строки, и работает без интернета.</div>
     </div>
-  </div>
+  </details>
 
   <div class="card"><div class="card-h"><h2>ℹ️ О приложении</h2></div>
     <div class="meta" id="about-meta">LifeOS v1.0 · ${esc(estimate || 'считаю занятое место…')}</div>

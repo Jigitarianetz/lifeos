@@ -1,7 +1,7 @@
 import { state, todayKey, addDays, monthKey, daysBetween } from '../store.js';
 import { esc, money, MOODS, fmtDate } from '../ui.js';
 import * as L from '../logic.js';
-import { todayQuests } from '../game.js';
+import { todayQuests, gameOn } from '../game.js';
 import { taskRow, PRIO } from './tasks.js';
 import { habitTile, badTile } from './habits.js';
 import { nextAlarm, untilText } from '../alarms.js';
@@ -59,8 +59,7 @@ export function render() {
     </div>
   </div>
 
-  <div class="sec rise" style="--d:.1s"><h2>Квесты дня</h2><span class="muted small">${qDone}/${quests.length} · +50 XP за все</span></div>
-  <div class="quests rise" style="--d:.12s">${quests.map((q, i) => `<div class="quest-card card ${q.done ? 'done' : ''}"><span class="qi g${i + 1}">${q.done ? icon('check') : icon(['sparkles', 'flame', 'trophy'][i % 3])}</span><p>${q.text}</p><div class="qb"><span>${q.done ? 'Готово' : 'В процессе'}</span><span class="xp">+${q.xp} XP</span></div></div>`).join('')}</div>
+  ${gameOn() ? `<a class="card quest-line rise" style="--d:.1s" href="#profile"><span class="qi g1">${icon('sparkles')}</span><span class="grow"><b>Квесты дня</b> · ${qDone} из ${quests.length}</span><span class="qdots">${quests.map(q => `<i class="${q.done ? 'on' : ''}"></i>`).join('')}</span>${icon('next')}</a>` : ''}
 
   ${top ? `<div class="sec rise" style="--d:.14s"><h2>Сейчас в фокусе</h2></div>
   <div class="card now rise" style="--d:.16s">
@@ -71,15 +70,14 @@ export function render() {
   <div class="sec rise" style="--d:.18s"><h2>Задачи</h2><a href="#tasks" class="link">Все ${icon('next')}</a></div>
   <form class="quick rise" style="--d:.19s" data-form="quickTask"><input name="title" placeholder="Новая задача: «позвонить маме в 19»" autocomplete="off" enterkeyhint="done"><button class="btn primary" aria-label="Добавить">${icon('plus')}</button></form>
   <div class="card list rise" style="--d:.2s">${tasks.length ? tasks.map(taskRow).join('') : '<div class="empty">Свободный день ✨ Добавь задачу или просто отдохни</div>'}</div>
-  ${open.length ? '<div class="hint">Свайп вправо — готово · влево — на завтра</div>' : ''}
+  ${open.length && !localStorage.getItem('lifeos.swiped') ? '<div class="hint">Свайп вправо — готово · влево — на завтра</div>' : ''}
 
   <div class="sec rise" style="--d:.22s"><h2>Привычки</h2><a href="#habits" class="link">${good.length + bad.length ? 'Все' : 'Добавить'} ${icon('next')}</a></div>
   ${good.length ? `<div class="habit-grid rise" style="--d:.24s">${good.map(habitTile).join('')}</div>` : ''}
   ${bad.map(badTile).join('')}
   ${!good.length && !bad.length ? `<a class="card note-card rise" href="#habits">🌱 Добавь привычку — полезную или ту, от которой хочешь избавиться</a>` : ''}
 
-  <div class="sec rise" style="--d:.26s"><h2>Деньги и настроение</h2></div>
-  <div class="duo rise" style="--d:.28s">
+  <div class="duo rise mt" style="--d:.28s">
     <div class="card money-card clickable" data-act="txNew">
       <small>${B ? 'Можно тратить в день' : 'Потрачено за месяц'}</small>
       <b class="num">${B ? money(perDay) : money(exp)}</b>
@@ -87,7 +85,7 @@ export function render() {
       ${B ? `<div class="bar"><i style="width:${Math.min(100, exp / B * 100)}%;background:${exp > B ? 'var(--bad)' : exp > B * 0.8 ? 'var(--warn)' : 'var(--acc2)'}"></i></div>` : ''}
       <span class="add-chip">${icon('plus')} Трата</span>
     </div>
-    <div class="card mood-card"><small>${mood ? 'Нажми ещё раз — снять' : 'Как ты?'}</small>
+    <div class="card mood-card"><small>Как ты?</small>
       <div class="face">${mood ? MOODS[mood - 1] : '🫥'}</div>
       <div class="mood-mini">${MOODS.map((m, i) => `<button class="${mood === i + 1 ? 'on' : ''}" data-act="setMood" data-v="${i + 1}" data-k="${t}" aria-label="Настроение ${i + 1} из 5">${m}</button>`).join('')}</div>
     </div>
@@ -95,9 +93,6 @@ export function render() {
 
   ${soon.length ? `<div class="card rise">${soon.map(x => `<div class="item"><span class="emoji">🔁</span><div class="grow"><div class="ttl">${esc(x.name)}</div><div class="meta">${x.next < t ? '<span class="bad">просрочено</span>' : fmtDate(x.next)} · ${money(x.amount)}</div></div><button class="btn small soft" data-act="subPay" data-id="${x.id}">Оплачено</button></div>`).join('')}</div>` : ''}
 
-  <div class="grid2 rise">
-    <a class="card mini" href="#focus">${icon('timer')}<b>${focusMin} мин</b><span>фокус · 🍅 ${L.pomosOn(t)}</span></a>
-    <a class="card mini" href="#sleep">${icon('moon')}<b>${lastSleep ? L.sleepHours(lastSleep).toFixed(1) + ' ч' : '—'}</b><span>${na ? '⏰ ' + na.at.toTimeString().slice(0, 5) + ', ' + untilText(na.at) : 'сон этой ночью'}</span></a>
-  </div>`;
+  ${na ? `<a class="card row rise alarm-line" href="#sleep">${icon('alarm')}<span class="grow">Будильник <b>${na.at.toTimeString().slice(0, 5)}</b></span><span class="muted small">${untilText(na.at)}</span></a>` : ''}`;
 }
 export const actions = {};

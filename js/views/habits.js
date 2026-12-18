@@ -1,7 +1,7 @@
 import { state, todayKey, addDays, uid, parseKey } from '../store.js';
 import { esc, openModal, closeModal, seg, bar, money, plural, daysPicker, WD, WD_ORDER, toast, num, snapshot, ring } from '../ui.js';
 import { icon } from '../icons.js';
-import { award, grant, revoke, ATTRS, habitXp } from '../game.js';
+import { award, grant, revoke, ATTRS, habitXp, gameOn } from '../game.js';
 import * as L from '../logic.js';
 
 let tab = 'good';
@@ -100,7 +100,7 @@ function habitModal(h) {
       <div class="field"><label class="lbl">Название</label><input name="name" value="${esc(h.name)}" required autofocus></div></div>
       <div class="grid2">
         <div class="field"><label class="lbl">Тип</label><select name="type" ${isNew ? '' : 'disabled'}><option value="good" ${h.type === 'good' ? 'selected' : ''}>🌱 Полезная</option><option value="bad" ${h.type === 'bad' ? 'selected' : ''}>🚫 Вредная</option></select></div>
-        <div class="field"><label class="lbl">Сфера</label><select name="attr">${Object.entries(ATTRS).map(([k, a]) => `<option value="${k}" ${k === h.attr ? 'selected' : ''}>${a.e} ${a.n}</option>`).join('')}</select></div>
+        ${gameOn() ? `<div class="field"><label class="lbl">Сфера</label><select name="attr">${Object.entries(ATTRS).map(([k, a]) => `<option value="${k}" ${k === h.attr ? 'selected' : ''}>${a.e} ${a.n}</option>`).join('')}</select></div>` : `<input type="hidden" name="attr" value="${h.attr}">`}
       </div>
       <div class="only-good field"><label class="lbl">Дни (ничего не выбрано = каждый день)</label>${daysPicker('days', h.days || [])}</div>
       <div class="only-bad">

@@ -21,6 +21,8 @@ export function levelInfo(xp = state.game.xp) {
   return { level: lv, title: TITLES[Math.min(lv - 1, TITLES.length - 1)], into: xp - a, span: b - a, pct: (xp - a) / (b - a) };
 }
 
+export const gameOn = () => state.settings.game !== false;
+
 const short = s => (s.length > 42 ? s.slice(0, 40) + '…' : s);
 
 // Каждая награда привязана к ключу действия (например «mood:2026-12-18»).
@@ -40,7 +42,7 @@ export function revoke(key, quiet = false, label = 'Отметка снята') 
   if (o.attr && o.attr in g.attrs) g.attrs[o.attr] = Math.max(0, g.attrs[o.attr] - o.xp);
   g.coins = Math.max(0, g.coins - o.coins);
   g.log = g.log.filter(l => l.k !== key);
-  if (!quiet) toast(`${label} · −${o.xp} XP`);
+  if (!quiet && gameOn()) toast(`${label} · −${o.xp} XP`);
 }
 export const hasGrant = key => !!state.game.once?.[key];
 
@@ -53,11 +55,11 @@ export function award(xp, reason, attr, key) {
   g.coins = Math.max(0, g.coins + Math.sign(xp) * Math.ceil(Math.abs(xp) / 5));
   g.log.push({ d: todayKey(), xp, r: reason, ...(key ? { k: key } : {}) });
   if (g.log.length > 1000) g.log.splice(0, g.log.length - 1000);
-  if (xp > 0) toast(`+${xp} XP · ${short(reason)}`, 'xp');
+  if (xp > 0 && gameOn()) toast(`+${xp} XP · ${short(reason)}`, 'xp');
   const after = levelInfo().level;
   if (after > before) {
     g.coins += after * 10;
-    toast(`🎉 Уровень ${after}: «${levelInfo().title}»! +${after * 10} 🪙`, 'level');
+    if (gameOn()) toast(`🎉 Уровень ${after}: «${levelInfo().title}»! +${after * 10} 🪙`, 'level');
   }
 }
 
@@ -162,7 +164,7 @@ export function checkAchievements() {
     try { ok = x.t(); } catch { ok = false; }
     if (!a[x.id] && ok) {
       a[x.id] = todayKey();
-      toast(`🏆 Достижение: ${x.e} ${x.n}`, 'level');
+      if (gameOn()) toast(`🏆 Достижение: ${x.e} ${x.n}`, 'level');
       grant('ach:' + x.id, 50, 'Достижение: ' + x.n, 'soul');
     } else if (a[x.id] && !ok && hasGrant('ach:' + x.id)) {
       // достижение получено случайно и действие отменено — снимаем
