@@ -1,10 +1,10 @@
 import { state, todayKey, addDays, timeHM, uid } from '../store.js';
-import { esc, MOODS, fmtLong, bars, toast, openModal } from '../ui.js';
+import { esc, MOODS, ENERGY, fmtLong, bars, toast, openModal, closeModal, snapshot } from '../ui.js';
+import { icon } from '../icons.js';
 import { award } from '../game.js';
 import * as L from '../logic.js';
 
 let cur = null;
-const ENERGY = ['🪫', '😪', '🙂', '⚡', '🚀'];
 export const TAGS = ['🏃 Спорт', '🌳 Прогулка', '🧘 Медитация', '📚 Чтение', '👥 Друзья', '👨‍👩‍👧 Семья', '❤️ Свидание', '💼 Много работы', '😤 Конфликт', '📱 Много соцсетей', '☕ Много кофе', '🍷 Алкоголь', '🍔 Фастфуд', '🤒 Болезнь', '🎉 Праздник', '💸 Крупная трата', '🌧️ Плохая погода', '🛌 Поздно лёг'];
 const PROMPTS = [
   ['good', '✨ Что сегодня было хорошего?'],
@@ -13,7 +13,7 @@ const PROMPTS = [
   ['note', '📝 Свободные мысли'],
 ];
 
-const mic = target => `<button type="button" class="icon-btn mic" data-act="dictate" data-target="${target}" title="Надиктовать голосом">🎤</button>`;
+const mic = target => `<button type="button" class="icon-btn mic" data-act="dictate" data-target="${target}" title="Надиктовать голосом" aria-label="Надиктовать голосом">${icon('mic')}</button>`;
 
 export function render() {
   const t = todayKey();
@@ -42,7 +42,7 @@ export function render() {
 
   <div class="card"><div class="card-h"><h2>📌 События дня</h2></div>
     <form class="quick" data-form="eventAdd" data-k="${k}"><input id="ev-text" name="text" placeholder="Что произошло? Можно надиктовать 🎤" autocomplete="off">${mic('#ev-text')}<button class="btn primary">+</button></form>
-    ${(d.events || []).length ? d.events.map(e => `<div class="item"><span class="muted small">${esc(e.t)}</span><div class="grow">${esc(e.text)}</div><button class="icon-btn" data-act="eventDel" data-id="${e.id}" data-k="${k}">✕</button></div>`).join('') : '<div class="empty">Записывай важное: встречи, разговоры, что съел, что тебя задело или порадовало.</div>'}
+    ${(d.events || []).length ? d.events.map(e => `<div class="swipe" data-swipe-l="eventDel" data-l-label="Удалить" data-id="${e.id}" data-k="${k}"><div class="item"><span class="ev-t">${esc(e.t)}</span><div class="grow clickable" data-act="eventEdit" data-id="${e.id}" data-k="${k}">${esc(e.text)}</div><button class="icon-btn" data-act="eventDel" data-id="${e.id}" data-k="${k}" aria-label="Удалить событие">${icon('trash')}</button></div></div>`).join('') : '<div class="empty">Записывай важное: встречи, разговоры, что съел, что тебя задело или порадовало.</div>'}
   </div>
 
   <div class="card"><div class="card-h"><h2>📖 Дневник</h2></div>
@@ -60,11 +60,19 @@ export function render() {
 
 export const actions = {
   jDay: ({ v }) => { const t = todayKey(); cur = addDays(cur || t, +v); if (cur >= t) cur = null; },
+  // повторное нажатие на тот же смайлик снимает отметку
   setMood: ({ v, k }) => {
-    const d = L.dayEdit(k); const first = !d.mood; d.mood = +v;
-    if (first) award(5, 'Настроение отмечено', 'soul');
+    const d = L.dayEdit(k);
+    if (d.mood === +v) { d.mood = 0; return; }
+    const first = !d.mood && !d.moodAwarded; d.mood = +v;
+    if (first) { d.moodAwarded = true; award(5, 'Настроение отмечено', 'soul'); }
   },
-  setEnergy: ({ v, k }) => { const d = L.dayEdit(k); const first = !d.energy; d.energy = +v; if (first) award(5, 'Энергия отмечена', 'soul'); },
+  setEnergy: ({ v, k }) => {
+    const d = L.dayEdit(k);
+    if (d.energy === +v) { d.energy = 0; return; }
+    const first = !d.energy && !d.energyAwarded; d.energy = +v;
+    if (first) { d.energyAwarded = true; award(5, 'Энергия отмечена', 'soul'); }
+  },
   tagToggle: ({ tag, k }) => {
     const d = L.dayEdit(k);
     d.tags = d.tags?.includes(tag) ? d.tags.filter(x => x !== tag) : [...(d.tags || []), tag];
@@ -86,7 +94,26 @@ export const actions = {
     d.events.push({ id: uid(), t: k === todayKey() ? timeHM() : '—', text });
     if (first) award(5, 'Событие записано', 'soul');
   },
-  eventDel: ({ id, k }) => { const d = L.dayEdit(k); d.events = d.events.filter(e => e.id !== id); },
+  eventDel: ({ id, k }) => {
+    const d = L.dayEdit(k), e = d.events.find(x => x.id === id);
+    if (!e) return false;
+    closeModal();
+    const u = snapshot();
+    d.events = d.events.filter(x => x.id !== id);
+    u('Событие удалено');
+  },
+  eventEdit: ({ id, k }) => {
+    const d = L.dayEdit(k), e = d.events.find(x => x.id === id);
+    if (!e) return false;
+    openModal({
+      title: 'Событие',
+      body: `<div class="grid-time"><div class="field"><label class="lbl">Время</label><input type="time" name="t" value="${/^\d\d:\d\d$/.test(e.t) ? e.t : ''}"></div>
+        <div class="field"><label class="lbl">Что произошло</label><div class="row"><textarea id="ev-edit" name="text" rows="3">${esc(e.text)}</textarea>${mic('#ev-edit')}</div></div></div>
+        <button type="button" class="btn danger small" data-act="eventDel" data-id="${e.id}" data-k="${k}">${icon('trash')} Удалить</button>`,
+      onSubmit: f => { if (!f.text.trim()) return false; e.text = f.text.trim(); e.t = f.t || e.t; },
+    });
+    return false;
+  },
   jField: ({ f, k }, el) => {
     const d = L.dayEdit(k);
     const was = !!(d.j.good || d.j.learn || d.j.grat);

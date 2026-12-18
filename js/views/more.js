@@ -1,17 +1,20 @@
-import { state } from '../store.js';
+import { state, todayKey } from '../store.js';
 import { levelInfo } from '../game.js';
+import { icon } from '../icons.js';
+import * as L from '../logic.js';
 
 const TILES = [
-  ['journal', '📖', 'Дневник и настроение', 'События, теги, голосовые заметки, что на тебя влияет'],
-  ['sleep', '😴', 'Сон и будильник', 'Ночной режим, будильники, статистика сна'],
-  ['review', '🪞', 'Обзор недели', 'Итоги, сравнение с прошлой неделей, рефлексия'],
-  ['profile', '🏆', 'Профиль и награды', 'Уровень, характеристики, достижения, магазин наград'],
-  ['settings', '⚙️', 'Настройки и копия данных', 'Резервная копия, перенос данных, установка'],
+  ['habits', 'habits', 'Привычки', 'g5', () => { const g = L.goodToday(); return g.length ? `${g.filter(h => h.log[todayKey()]).length}/${g.length} сегодня` : 'полезные и вредные'; }],
+  ['journal', 'book', 'Дневник', 'g4', () => 'настроение, события'],
+  ['sleep', 'moon', 'Сон', 'g6', () => 'будильник, ночной режим'],
+  ['review', 'mirror', 'Обзор недели', 'g3', () => 'итоги и рефлексия'],
+  ['profile', 'trophy', 'Профиль', 'g1', () => `уровень ${levelInfo().level} · 🪙 ${state.game.coins}`],
+  ['settings', 'settings', 'Настройки', 'g2', () => 'копия данных, тема'],
 ];
+const THEME = { auto: 'Как в системе', dark: 'Тёмная', light: 'Светлая' };
 
 export function render() {
-  const lv = levelInfo();
-  return `<div class="tiles">${TILES.map(([r, e, n, d]) => `<a class="tile card" href="#${r}"><span class="tile-e">${e}</span><div><div class="ttl">${n}</div><div class="meta">${d}</div></div></a>`).join('')}</div>
-  <p class="muted small center">Уровень ${lv.level} · ${state.game.xp} XP · 🪙 ${state.game.coins}</p>`;
+  return `<div class="tile-grid">${TILES.map(([r, ic, n, g, sub], i) => `<a class="tile card" href="#${r}" style="animation-delay:${i * 0.035}s"><span class="qi ${g}">${icon(ic)}</span><div class="ttl">${n}</div><div class="meta">${sub()}</div></a>`).join('')}</div>
+  <button class="card row theme-row" data-act="toggleTheme"><span class="qi g7">${icon('sunMoon')}</span><span class="grow left"><span class="ttl">Тема</span><span class="meta block">${THEME[state.settings.theme || 'auto']}</span></span>${icon('next')}</button>`;
 }
 export const actions = {};

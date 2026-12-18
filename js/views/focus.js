@@ -3,6 +3,7 @@ import { esc, bars, toast, confirmBox } from '../ui.js';
 import * as P from '../pomo.js';
 import * as A from '../audio.js';
 import * as L from '../logic.js';
+import { icon } from '../icons.js';
 
 const C = 2 * Math.PI * 110;
 let tracksLoaded = false;
@@ -44,12 +45,12 @@ export function render() {
     <div class="ring-wrap"><svg viewBox="0 0 240 240" class="ring"><circle cx="120" cy="120" r="110" class="ring-bg"/><circle id="pomo-ring" cx="120" cy="120" r="110" class="ring-fg ${r.phase}" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - rem / tot)}"/></svg>
       <div class="ring-txt"><div id="pomo-time" class="time">${P.fmt(rem)}</div><div class="muted small">🍅 сегодня: ${L.pomosOn(t)}</div></div></div>
     <div class="row center gap">
-      <button class="icon-btn lg" data-act="pomoReset" title="Сбросить">↺</button>
-      <button class="btn primary big" data-act="${r.running ? 'pomoPause' : 'pomoStart'}">${r.running ? '⏸ Пауза' : '▶ Старт'}</button>
-      <button class="icon-btn lg" data-act="pomoSkip" title="Пропустить">⏭</button>
+      <button class="icon-btn lg" data-act="pomoReset" title="Сбросить" aria-label="Сбросить">${icon('reset')}</button>
+      <button class="btn primary big play-big" data-act="${r.running ? 'pomoPause' : 'pomoStart'}">${r.running ? icon('pause') + ' Пауза' : icon('play') + ' Старт'}</button>
+      <button class="icon-btn lg" data-act="pomoSkip" title="Пропустить" aria-label="Пропустить">${icon('skip')}</button>
     </div>
     <div class="field mt left"><label class="lbl">Работаю над задачей</label><select data-change="pomoTask"><option value="">— без задачи —</option>${open.map(x => `<option value="${x.id}" ${x.id === r.taskId ? 'selected' : ''}>${esc(x.title)}</option>`).join('')}</select></div>
-    <button class="btn block" data-act="dndOn">🔕 Режим «Не беспокоить»</button>
+    <button class="btn block" data-act="dndOn">${icon('bellOff')} Режим «Не беспокоить»</button>
   </div>
 
   <div class="card"><div class="card-h"><h2>🎧 Фоновые звуки</h2>${curNoise ? '<button class="btn small ghost" data-act="noiseStop">Стоп</button>' : ''}</div>

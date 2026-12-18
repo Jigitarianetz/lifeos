@@ -1,5 +1,6 @@
 import { state, todayKey, monthKey, uid, parseKey, daysBetween } from '../store.js';
-import { esc, openModal, closeModal, confirmBox, seg, bar, money, bars, fmtDate, num, toast } from '../ui.js';
+import { esc, openModal, closeModal, seg, bar, money, bars, fmtDate, num, toast, snapshot, datePick, bindDatePick } from '../ui.js';
+import { icon } from '../icons.js';
 import { award } from '../game.js';
 import * as L from '../logic.js';
 
@@ -92,8 +93,16 @@ export function render() {
   return `${seg([['overview', 'Обзор'], ['ops', 'Операции'], ['budgets', 'Бюджеты'], ['subs', 'Подписки']], tab, 'finTab')}
     ${tab !== 'subs' ? `<div class="month-nav"><button class="icon-btn" data-act="finMonth" data-v="-1">‹</button><b>${monthName(mk)}</b><button class="icon-btn" data-act="finMonth" data-v="1" ${mk >= monthKey() ? 'disabled' : ''}>›</button></div>` : ''}
     ${body}
-    <button class="fab" data-act="txNew" aria-label="Добавить операцию">＋</button>`;
+    <button class="btn block primary" data-act="txNew">${icon('plus')} Операция</button>`;
 }
+
+function catTiles(type, sel) {
+  const list = type === 'inc' ? state.incCats : state.cats;
+  if (!list.some(c => c.id === sel)) sel = list[0]?.id;
+  return list.map(c => `<label class="cat-tile"><input type="radio" name="cat" value="${c.id}" ${c.id === sel ? 'checked' : ''}><span><b>${c.emoji}</b>${esc(c.name)}</span></label>`).join('');
+}
+// Последняя категория расходов — чаще всего нужна снова
+const lastCat = type => [...state.tx].reverse().find(x => x.type === type)?.cat;
 
 function catOptions(type, sel) {
   const list = type === 'inc' ? state.incCats : state.cats;
@@ -102,31 +111,36 @@ function catOptions(type, sel) {
 
 export function txModal(x, preset = {}) {
   const isNew = !x;
-  x ||= { type: 'exp', amount: '', cat: 'food', note: '', date: todayKey(), ...preset };
+  x ||= { type: 'exp', amount: '', cat: null, note: '', date: todayKey(), ...preset };
+  const cur = esc(state.settings.currency);
   openModal({
     title: isNew ? 'Новая операция' : 'Операция',
+    cls: 'tx-modal',
     body: `
       <div class="seg type-seg"><label><input type="radio" name="type" value="exp" ${x.type === 'exp' ? 'checked' : ''}><span>Расход</span></label><label><input type="radio" name="type" value="inc" ${x.type === 'inc' ? 'checked' : ''}><span>Доход</span></label></div>
-      <div class="field"><label class="lbl">Сумма, ${esc(state.settings.currency)}</label><input name="amount" inputmode="decimal" value="${x.amount}" required autofocus class="big-input"></div>
-      <div class="field"><label class="lbl">Категория</label><select name="cat"></select></div>
-      <div class="grid2">
-        <div class="field"><label class="lbl">Комментарий</label><input name="note" value="${esc(x.note)}" placeholder="например, обед"></div>
-        <div class="field"><label class="lbl">Дата</label><input type="date" name="date" value="${x.date}"></div>
-      </div>
-      ${isNew ? '' : `<button type="button" class="btn danger small" data-act="txDelete" data-id="${x.id}">Удалить</button>`}`,
+      <div class="amount-box"><input name="amount" inputmode="decimal" value="${x.amount}" required autofocus placeholder="0" autocomplete="off" aria-label="Сумма"><span>${cur}</span></div>
+      <div class="cat-grid"></div>
+      <div class="field"><input name="note" value="${esc(x.note)}" placeholder="Комментарий: обед, такси домой…" autocomplete="off"></div>
+      <div class="field">${datePick('date', x.date, { none: false, past: true })}</div>
+      ${isNew ? '' : `<button type="button" class="btn danger small" data-act="txDelete" data-id="${x.id}">${icon('trash')} Удалить операцию</button>`}`,
     onOpen: f => {
+      bindDatePick(f);
+      const grid = f.querySelector('.cat-grid');
+      let picked = { exp: x.type === 'exp' ? x.cat : null, inc: x.type === 'inc' ? x.cat : null };
       const sync = () => {
         const type = f.querySelector('[name=type]:checked').value;
-        const cur = f.cat.value || x.cat;
-        f.cat.innerHTML = catOptions(type, cur);
+        grid.innerHTML = catTiles(type, picked[type] || lastCat(type));
+        f.querySelector('.amount-box').classList.toggle('inc', type === 'inc');
       };
+      grid.addEventListener('change', e => { picked[f.querySelector('[name=type]:checked').value] = e.target.value; });
       f.querySelectorAll('[name=type]').forEach(r => r.addEventListener('change', sync));
       sync();
     },
+    submitText: isNew ? 'Записать' : 'Сохранить',
     onSubmit: d => {
       const amount = num(d.amount);
       if (amount <= 0) { toast('Введи сумму'); return false; }
-      const data = { type: d.type, amount, cat: d.cat, note: d.note.trim(), date: d.date || todayKey() };
+      const data = { type: d.type, amount, cat: d.cat || (d.type === 'inc' ? 'incother' : 'other'), note: d.note.trim(), date: d.date || todayKey() };
       if (isNew) {
         state.tx.push({ id: uid(), ts: Date.now(), ...data });
         const todayCount = state.tx.filter(t => t.date === todayKey()).length;
@@ -150,7 +164,7 @@ function catModal(c) {
     body: `<div class="grid-emoji"><div class="field"><label class="lbl">Иконка</label><input name="emoji" value="${esc(c.emoji)}" maxlength="4"></div>
       <div class="field"><label class="lbl">Название</label><input name="name" value="${esc(c.name)}" required autofocus></div></div>
       <div class="field"><label class="lbl">Лимит в месяц, ${esc(state.settings.currency)} (0 — без лимита)</label><input name="limit" inputmode="decimal" value="${c.limit || ''}"></div>
-      ${isNew ? '' : `<button type="button" class="btn danger small" data-act="catDelete" data-id="${c.id}">Удалить категорию</button>`}`,
+      ${isNew || c.id === 'other' ? '' : `<button type="button" class="btn danger small" data-act="catDelete" data-id="${c.id}">${icon('trash')} Удалить категорию</button>`}`,
     onSubmit: d => {
       if (!d.name.trim()) return false;
       const data = { name: d.name.trim(), emoji: d.emoji || '🏷️', limit: num(d.limit) };
@@ -169,7 +183,7 @@ function subModal(s) {
       <div class="field"><label class="lbl">Период</label><select name="period"><option value="month" ${s.period === 'month' ? 'selected' : ''}>Каждый месяц</option><option value="year" ${s.period === 'year' ? 'selected' : ''}>Каждый год</option><option value="week" ${s.period === 'week' ? 'selected' : ''}>Каждую неделю</option></select></div></div>
       <div class="grid2"><div class="field"><label class="lbl">Следующая оплата</label><input type="date" name="next" value="${s.next}"></div>
       <div class="field"><label class="lbl">Категория</label><select name="cat">${catOptions('exp', s.cat)}</select></div></div>
-      ${isNew ? '' : `<button type="button" class="btn danger small" data-act="subDelete" data-id="${s.id}">Удалить</button>`}`,
+      ${isNew ? '' : `<button type="button" class="btn danger small" data-act="subDelete" data-id="${s.id}">${icon('trash')} Удалить</button>`}`,
     onSubmit: d => {
       if (!d.name.trim() || num(d.amount) <= 0) { toast('Заполни название и сумму'); return false; }
       const data = { name: d.name.trim(), amount: num(d.amount), period: d.period, next: d.next || todayKey(), cat: d.cat, anchor: +(d.next || todayKey()).slice(8) };
@@ -183,10 +197,13 @@ export const actions = {
   finMonth: ({ v }) => { mk = shiftMonth(mk, +v); if (mk > monthKey()) mk = monthKey(); },
   txNew: () => { txModal(null); return false; },
   txEdit: ({ id }) => { txModal(state.tx.find(x => x.id === id)); return false; },
-  txDelete: async ({ id }) => {
+  txDelete: ({ id }) => {
+    const x = state.tx.find(t => t.id === id);
+    if (!x) return false;
     closeModal();
-    if (!(await confirmBox('Удалить операцию?', 'Удалить'))) return false;
-    state.tx = state.tx.filter(x => x.id !== id);
+    const u = snapshot();
+    state.tx = state.tx.filter(t => t.id !== id);
+    u(`Операция ${x.type === 'inc' ? '+' : '−'}${money(x.amount)} удалена`);
   },
   budgetEdit: () => {
     openModal({
@@ -198,24 +215,34 @@ export const actions = {
   },
   catNew: () => { catModal(null); return false; },
   catEdit: ({ id }) => { catModal(state.cats.find(c => c.id === id)); return false; },
-  catDelete: async ({ id }) => {
+  catDelete: ({ id }) => {
+    const c = state.cats.find(c => c.id === id);
+    if (!c || id === 'other') return false;
     closeModal();
-    if (!(await confirmBox('Удалить категорию? Операции останутся, но будут «без категории».', 'Удалить'))) return false;
+    const u = snapshot();
     state.cats = state.cats.filter(c => c.id !== id);
+    let n = 0;
+    for (const x of state.tx) if (x.cat === id) { x.cat = 'other'; n++; }
+    for (const x of state.subs) if (x.cat === id) x.cat = 'other';
+    u(`Категория «${c.name}» удалена${n ? `, ${n} операц. перенесено в «Другое»` : ''}`);
   },
   subNew: () => { subModal(null); return false; },
   subEdit: ({ id }) => { subModal(state.subs.find(s => s.id === id)); return false; },
-  subDelete: async ({ id }) => {
+  subDelete: ({ id }) => {
+    const x = state.subs.find(s => s.id === id);
+    if (!x) return false;
     closeModal();
-    if (!(await confirmBox('Удалить подписку?', 'Удалить'))) return false;
+    const u = snapshot();
     state.subs = state.subs.filter(s => s.id !== id);
+    u(`Подписка «${x.name}» удалена`);
   },
   subPay: ({ id }) => {
     const s = state.subs.find(x => x.id === id);
     if (!s) return;
+    const u = snapshot();
     state.tx.push({ id: uid(), ts: Date.now(), type: 'exp', amount: s.amount, cat: s.cat || 'comm', note: s.name, date: todayKey() });
     s.next = L.advanceDate(s.next, s.period, s.anchor);
     award(3, 'Платёж учтён', 'money');
-    toast(`Записано: ${s.name} − ${money(s.amount)}. Следующий раз: ${fmtDate(s.next)}`);
+    u(`Оплачено: ${s.name} − ${money(s.amount)}. Дальше: ${fmtDate(s.next)}`);
   },
 };

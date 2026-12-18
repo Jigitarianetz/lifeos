@@ -1,5 +1,6 @@
 import { state, todayKey, addDays, uid, pad } from '../store.js';
-import { esc, openModal, closeModal, confirmBox, bars, MOODS, daysPicker, WD, WD_ORDER, fmtDate, toast } from '../ui.js';
+import { esc, openModal, closeModal, bars, MOODS, daysPicker, WD, WD_ORDER, fmtDate, toast, snapshot } from '../ui.js';
+import { icon } from '../icons.js';
 import { award } from '../game.js';
 import * as L from '../logic.js';
 import * as AL from '../alarms.js';
@@ -47,7 +48,7 @@ export function render() {
     </div>
     ${avgH && avgH < 7 ? '<div class="note">Взрослым обычно нужно 7–9 часов. Попробуй лечь на 30 минут раньше.</div>' : ''}
     ${bars(chart, { h: 100, fmt: v => v + 'ч' })}
-    ${state.sleep.slice().sort((a, b) => b.wake - a.wake).slice(0, 10).map(s => `<div class="item"><div class="grow"><div class="ttl">${fmtDate(L.dateOf(s.wake))}: ${hm(s.bed)} → ${hm(s.wake)}</div><div class="meta">${L.sleepHours(s).toFixed(1)} ч ${s.q ? '· ' + MOODS[s.q - 1] : ''}</div></div><button class="icon-btn" data-act="sleepDel" data-id="${s.id}">✕</button></div>`).join('')}
+    ${state.sleep.slice().sort((a, b) => b.wake - a.wake).slice(0, 10).map(s => `<div class="item"><div class="grow clickable" data-act="sleepEdit" data-id="${s.id}"><div class="ttl">${fmtDate(L.dateOf(s.wake))}: ${hm(s.bed)} → ${hm(s.wake)}</div><div class="meta">${L.sleepHours(s).toFixed(1)} ч ${s.q ? '· ' + MOODS[s.q - 1] : ''}</div></div><button class="icon-btn" data-act="sleepDel" data-id="${s.id}" aria-label="Удалить запись">${icon('trash')}</button></div>`).join('')}
   </div>`;
 }
 
@@ -81,10 +82,11 @@ export const actions = {
     if (!a) return;
     a.on = !a.on; a.snoozeUntil = null; a.lastFired = null;
   },
-  alarmDelete: async ({ id }) => {
+  alarmDelete: ({ id }) => {
     closeModal();
-    if (!(await confirmBox('Удалить будильник?', 'Удалить'))) return false;
+    const u = snapshot();
     state.alarms = state.alarms.filter(a => a.id !== id);
+    u('Будильник удалён');
   },
   alarmTest: ({ id }) => {
     const a = state.alarms.find(x => x.id === id);
@@ -93,24 +95,31 @@ export const actions = {
     return false;
   },
   wakeUp: () => { AL.endSleep(); return false; },
-  sleepDel: async ({ id }) => {
-    if (!(await confirmBox('Удалить запись сна?', 'Удалить'))) return false;
+  sleepDel: ({ id }) => {
+    closeModal();
+    const u = snapshot();
     state.sleep = state.sleep.filter(s => s.id !== id);
+    u('Запись сна удалена');
   },
-  sleepAdd: () => {
-    const y = addDays(todayKey(), -1);
-    openModal({
-      title: 'Записать сон',
-      body: `<div class="grid2"><div class="field"><label class="lbl">Лёг</label><input type="datetime-local" name="bed" value="${y}T23:30"></div>
-        <div class="field"><label class="lbl">Встал</label><input type="datetime-local" name="wake" value="${todayKey()}T07:30"></div></div>
-        <div class="field"><label class="lbl">Качество</label><select name="q"><option value="0">—</option>${MOODS.map((m, i) => `<option value="${i + 1}">${m}</option>`).join('')}</select></div>`,
-      onSubmit: d => {
-        const bed = new Date(d.bed).getTime(), wake = new Date(d.wake).getTime();
-        if (!(wake > bed) || wake - bed > 20 * 36e5) { toast('Проверь время сна', 'warn'); return false; }
-        state.sleep.push({ id: uid(), bed, wake, q: +d.q });
-        award(10, 'Сон записан', 'body');
-      },
-    });
-    return false;
-  },
+  sleepAdd: () => { sleepModal(null); return false; },
+  sleepEdit: ({ id }) => { sleepModal(state.sleep.find(s => s.id === id)); return false; },
 };
+
+const dtLocal = ts => { const d = new Date(ts); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+export function sleepModal(s) {
+  const isNew = !s;
+  const y = addDays(todayKey(), -1);
+  openModal({
+    title: isNew ? 'Записать сон' : 'Сон',
+    body: `<div class="grid2"><div class="field"><label class="lbl">Лёг</label><input type="datetime-local" name="bed" value="${isNew ? y + 'T23:30' : dtLocal(s.bed)}"></div>
+      <div class="field"><label class="lbl">Встал</label><input type="datetime-local" name="wake" value="${isNew ? todayKey() + 'T07:30' : dtLocal(s.wake)}"></div></div>
+      <div class="field"><label class="lbl">Как спалось</label><div class="mood-row">${MOODS.map((m, i) => `<label class="mood"><input type="radio" name="q" value="${i + 1}" ${s?.q === i + 1 ? 'checked' : ''}><span>${m}</span></label>`).join('')}</div></div>
+      ${isNew ? '' : `<button type="button" class="btn danger small" data-act="sleepDel" data-id="${s.id}">${icon('trash')} Удалить</button>`}`,
+    onSubmit: d => {
+      const bed = new Date(d.bed).getTime(), wake = new Date(d.wake).getTime();
+      if (!(wake > bed) || wake - bed > 20 * 36e5) { toast('Проверь время сна', 'warn'); return false; }
+      if (isNew) { state.sleep.push({ id: uid(), bed, wake, q: +d.q || 0 }); award(10, 'Сон записан', 'body'); }
+      else Object.assign(s, { bed, wake, q: +d.q || 0 });
+    },
+  });
+}

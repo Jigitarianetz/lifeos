@@ -1,10 +1,14 @@
 import { state, todayKey, addDays, monthKey, daysBetween } from '../store.js';
-import { esc, money, bar, MOODS, fmtDate } from '../ui.js';
+import { esc, money, MOODS, fmtDate } from '../ui.js';
 import * as L from '../logic.js';
 import { todayQuests } from '../game.js';
-import { taskRow } from './tasks.js';
-import { goodRow, badRow } from './habits.js';
+import { taskRow, PRIO } from './tasks.js';
+import { habitTile, badTile } from './habits.js';
 import { nextAlarm, untilText } from '../alarms.js';
+import { icon } from '../icons.js';
+
+const FOCUS_GOAL = 90;
+const ringArc = (r, pct) => { const c = 2 * Math.PI * r; return `stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - Math.max(0, Math.min(1, pct)))}"`; };
 
 export function render() {
   const t = todayKey(), s = state.settings;
@@ -12,8 +16,11 @@ export function render() {
   const greet = hr < 5 ? 'Доброй ночи' : hr < 12 ? 'Доброе утро' : hr < 18 ? 'Добрый день' : 'Добрый вечер';
   const dateStr = new Date().toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' });
   const quests = todayQuests();
-  const tasks = state.tasks.filter(x => (!x.done && x.date && x.date <= t) || (x.done && x.doneAt === t)).sort(L.taskSort);
+  const open = state.tasks.filter(x => !x.done && x.date && x.date <= t).sort(L.taskSort);
+  const doneToday = state.tasks.filter(x => x.done && x.doneAt === t);
+  const tasks = [...open, ...doneToday];
   const good = L.goodToday(), bad = L.badList();
+  const doneHabits = good.filter(h => h.log[t]).length;
   const { exp } = L.totals(L.monthTx(monthKey()));
   const d = L.dayGet(t);
   const soon = state.subs.filter(x => x.next <= addDays(t, 3)).sort((a, b) => a.next.localeCompare(b.next));
@@ -23,41 +30,74 @@ export function render() {
   const hasData = state.tasks.length + state.habits.length + state.tx.length > 5;
   const backupOld = hasData && (!s.lastBackup || daysBetween(s.lastBackup, t) > 7);
   const B = +s.monthlyBudget || 0;
-  const doneHabits = good.filter(h => h.log[t]).length;
+  const tTotal = tasks.length, tDone = doneToday.length;
+  // «Сейчас в фокусе»: задача из помодоро или самая важная — когда задач несколько
+  const focusTask = open.find(x => x.id === state.pomoRun.taskId);
+  const top = focusTask || (open.length > 1 ? open.find(x => x.priority === 3) : null);
+  const allDone = tTotal > 0 && !open.length;
+  const mood = d.mood;
+  const dim = L.daysInMonth(monthKey()), dayN = +t.slice(8);
+  const perDay = B ? Math.max(0, B - exp) / (dim - dayN + 1) : 0;
+  const qDone = quests.filter(q => q.done).length;
 
   return `
-  <section class="hero"><div class="muted cap">${dateStr}</div><h1>${greet}${s.name ? ', ' + esc(s.name) : ''}!</h1></section>
+  <section class="hero rise"><div class="muted cap">${dateStr}</div><h1>${greet}${s.name ? ',<br><em>' + esc(s.name) + '</em>' : ''}</h1></section>
 
-  ${backupOld ? `<a class="card note-card" href="#settings">💾 ${s.lastBackup ? 'Последняя резервная копия была ' + fmtDate(s.lastBackup) : 'Ты ещё не делал резервную копию'}. Сохрани данные →</a>` : ''}
+  ${backupOld ? `<a class="card note-card rise" href="#settings">💾 ${s.lastBackup ? 'Последняя копия данных: ' + fmtDate(s.lastBackup) : 'Ты ещё не сохранял копию данных'}. Сохранить →</a>` : ''}
+  ${state.sleepSession ? `<div class="card note-card row rise"><span class="grow">😴 Идёт запись сна</span><button class="btn small primary" data-act="wakeUp">☀️ Я проснулся</button></div>` : ''}
 
-  ${state.sleepSession ? `<div class="card note-card row"><span class="grow">😴 Идёт запись сна</span><button class="btn small primary" data-act="wakeUp">☀️ Я проснулся</button></div>` : ''}
-
-  <div class="card"><div class="card-h"><h2>🗺️ Квесты дня</h2><span class="muted small">${quests.filter(q => q.done).length}/${quests.length}</span></div>
-    ${quests.map(q => `<div class="quest ${q.done ? 'done' : ''}"><span>${q.done ? '✅' : '⬜'}</span><span class="grow">${q.text}</span><span class="xp">+${q.xp}</span></div>`).join('')}
+  <div class="card day rise" style="--d:.05s">
+    <div class="rings"><svg viewBox="0 0 132 132">
+      <circle class="rbg" cx="66" cy="66" r="58"/><circle class="rfg r1" cx="66" cy="66" r="58" ${ringArc(58, tTotal ? tDone / tTotal : 0)}/>
+      <circle class="rbg" cx="66" cy="66" r="43"/><circle class="rfg r2" cx="66" cy="66" r="43" ${ringArc(43, good.length ? doneHabits / good.length : 0)}/>
+      <circle class="rbg" cx="66" cy="66" r="28"/><circle class="rfg r3" cx="66" cy="66" r="28" ${ringArc(28, focusMin / FOCUS_GOAL)}/>
+    </svg>${allDone ? '<span class="rings-c">🎉</span>' : ''}</div>
+    <div class="legend">
+      <a href="#tasks" class="lg"><i class="c1"></i><div><strong>${tDone} из ${tTotal}</strong><small>задачи</small></div></a>
+      <a href="#habits" class="lg"><i class="c2"></i><div><strong>${good.length ? `${doneHabits} из ${good.length}` : '—'}</strong><small>привычки</small></div></a>
+      <a href="#focus" class="lg"><i class="c3"></i><div><strong>${focusMin} мин</strong><small>фокус из ${FOCUS_GOAL}</small></div></a>
+    </div>
   </div>
 
-  <div class="card"><div class="card-h"><h2>Как ты сейчас?</h2><a href="#journal" class="link">Дневник →</a></div>
-    <div class="mood-row">${MOODS.map((m, i) => `<button class="mood ${d.mood === i + 1 ? 'on' : ''}" data-act="setMood" data-v="${i + 1}" data-k="${t}">${m}</button>`).join('')}</div>
+  <div class="sec rise" style="--d:.1s"><h2>Квесты дня</h2><span class="muted small">${qDone}/${quests.length} · +50 XP за все</span></div>
+  <div class="quests rise" style="--d:.12s">${quests.map((q, i) => `<div class="quest-card card ${q.done ? 'done' : ''}"><span class="qi g${i + 1}">${q.done ? icon('check') : icon(['sparkles', 'flame', 'trophy'][i % 3])}</span><p>${q.text}</p><div class="qb"><span>${q.done ? 'Готово' : 'В процессе'}</span><span class="xp">+${q.xp} XP</span></div></div>`).join('')}</div>
+
+  ${top ? `<div class="sec rise" style="--d:.14s"><h2>Сейчас в фокусе</h2></div>
+  <div class="card now rise" style="--d:.16s">
+    <div class="grow clickable" data-act="taskEdit" data-id="${top.id}">${top.priority === 3 ? `<span class="tag">${icon('flame')}Важно</span>` : `<span class="tag soft" style="--c:${PRIO[top.priority]?.c}">${top.date < t ? 'Просрочено' : 'Сегодня'}</span>`}<h3>${esc(top.title)}</h3><small>${top.time ? 'в ' + top.time + ' · ' : ''}${top.focusMin ? `⏱ вложено ${top.focusMin} мин` : 'начни с 25 минут'}</small></div>
+    <button class="play" data-act="taskFocus" data-id="${top.id}" aria-label="Начать фокус">${icon('play')}</button>
+  </div>` : ''}
+
+  <div class="sec rise" style="--d:.18s"><h2>Задачи</h2><a href="#tasks" class="link">Все ${icon('next')}</a></div>
+  <form class="quick rise" style="--d:.19s" data-form="quickTask"><input name="title" placeholder="Новая задача: «позвонить маме в 19»" autocomplete="off" enterkeyhint="done"><button class="btn primary" aria-label="Добавить">${icon('plus')}</button></form>
+  <div class="card list rise" style="--d:.2s">${tasks.length ? tasks.map(taskRow).join('') : '<div class="empty">Свободный день ✨ Добавь задачу или просто отдохни</div>'}</div>
+  ${open.length ? '<div class="hint">Свайп вправо — готово · влево — на завтра</div>' : ''}
+
+  <div class="sec rise" style="--d:.22s"><h2>Привычки</h2><a href="#habits" class="link">${good.length + bad.length ? 'Все' : 'Добавить'} ${icon('next')}</a></div>
+  ${good.length ? `<div class="habit-grid rise" style="--d:.24s">${good.map(habitTile).join('')}</div>` : ''}
+  ${bad.map(badTile).join('')}
+  ${!good.length && !bad.length ? `<a class="card note-card rise" href="#habits">🌱 Добавь привычку — полезную или ту, от которой хочешь избавиться</a>` : ''}
+
+  <div class="sec rise" style="--d:.26s"><h2>Деньги и настроение</h2></div>
+  <div class="duo rise" style="--d:.28s">
+    <div class="card money-card clickable" data-act="txNew">
+      <small>${B ? 'Можно тратить в день' : 'Потрачено за месяц'}</small>
+      <b class="num">${B ? money(perDay) : money(exp)}</b>
+      <small>${B ? `осталось ${money(Math.max(0, B - exp))}` : 'нажми, чтобы записать'}</small>
+      ${B ? `<div class="bar"><i style="width:${Math.min(100, exp / B * 100)}%;background:${exp > B ? 'var(--bad)' : exp > B * 0.8 ? 'var(--warn)' : 'var(--acc2)'}"></i></div>` : ''}
+      <span class="add-chip">${icon('plus')} Трата</span>
+    </div>
+    <div class="card mood-card"><small>Как ты?</small>
+      <div class="face">${mood ? MOODS[mood - 1] : '🫥'}</div>
+      <div class="mood-mini">${MOODS.map((m, i) => `<button class="${mood === i + 1 ? 'on' : ''}" data-act="setMood" data-v="${i + 1}" data-k="${t}" aria-label="Настроение ${i + 1} из 5">${m}</button>`).join('')}</div>
+    </div>
   </div>
 
-  <div class="card"><div class="card-h"><h2>✅ Задачи на сегодня</h2><a href="#tasks" class="link">Все →</a></div>
-    <form class="quick" data-form="quickTask"><input name="title" placeholder="Добавить задачу…" autocomplete="off"><button class="btn primary">+</button></form>
-    ${tasks.length ? tasks.map(taskRow).join('') : '<div class="empty">Свободный день — или добавь задачу 👆</div>'}
-  </div>
+  ${soon.length ? `<div class="card rise">${soon.map(x => `<div class="item"><span class="emoji">🔁</span><div class="grow"><div class="ttl">${esc(x.name)}</div><div class="meta">${x.next < t ? '<span class="bad">просрочено</span>' : fmtDate(x.next)} · ${money(x.amount)}</div></div><button class="btn small soft" data-act="subPay" data-id="${x.id}">Оплачено</button></div>`).join('')}</div>` : ''}
 
-  ${good.length || bad.length ? `<div class="card"><div class="card-h"><h2>🌱 Привычки</h2><span class="muted small">${good.length ? `${doneHabits}/${good.length}` : ''}</span></div>
-    ${good.map(goodRow).join('')}${bad.map(badRow).join('')}</div>`
-    : `<a class="card note-card" href="#habits">🌱 Добавь первую привычку — полезную или ту, от которой хочешь избавиться →</a>`}
-
-  <div class="grid2">
-    <a class="card mini" href="#focus"><b>⏱ ${focusMin} мин</b><span>фокуса сегодня · 🍅 ${L.pomosOn(t)}</span></a>
-    <a class="card mini" href="#sleep"><b>😴 ${lastSleep ? L.sleepHours(lastSleep).toFixed(1) + ' ч' : '—'}</b><span>${na ? '⏰ ' + na.at.toTimeString().slice(0, 5) + ', ' + untilText(na.at) : 'сон этой ночью'}</span></a>
-  </div>
-
-  <div class="card"><div class="card-h"><h2>💰 Деньги в этом месяце</h2><button class="btn small primary" data-act="txNew">＋ Трата</button></div>
-    <div class="row"><span>Потрачено</span><span class="grow"></span><b>${money(exp)}</b></div>
-    ${B ? `${bar(exp / B, exp > B ? 'var(--bad)' : exp > B * 0.8 ? 'var(--warn)' : 'var(--ok)')}<div class="meta">Осталось ${money(B - exp)} из ${money(B)}</div>` : '<div class="meta"><a href="#finance" class="link">Задай бюджет на месяц →</a></div>'}
-    ${soon.map(x => `<div class="item"><span class="emoji">🔁</span><div class="grow"><div class="ttl">${esc(x.name)}</div><div class="meta">${x.next < t ? '<span class="bad">просрочено</span>' : fmtDate(x.next)} · ${money(x.amount)}</div></div><button class="btn small ghost" data-act="subPay" data-id="${x.id}">Оплачено</button></div>`).join('')}
+  <div class="grid2 rise">
+    <a class="card mini" href="#focus">${icon('timer')}<b>${focusMin} мин</b><span>фокус · 🍅 ${L.pomosOn(t)}</span></a>
+    <a class="card mini" href="#sleep">${icon('moon')}<b>${lastSleep ? L.sleepHours(lastSleep).toFixed(1) + ' ч' : '—'}</b><span>${na ? '⏰ ' + na.at.toTimeString().slice(0, 5) + ', ' + untilText(na.at) : 'сон этой ночью'}</span></a>
   </div>`;
 }
 export const actions = {};

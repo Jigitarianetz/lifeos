@@ -1,5 +1,6 @@
 import { state, todayKey, addDays, uid, parseKey } from '../store.js';
-import { esc, openModal, closeModal, confirmBox, seg, bar, money, plural, daysPicker, WD, WD_ORDER, toast, num } from '../ui.js';
+import { esc, openModal, closeModal, seg, bar, money, plural, daysPicker, WD, WD_ORDER, toast, num, snapshot, ring } from '../ui.js';
+import { icon } from '../icons.js';
 import { award, ATTRS, habitXp } from '../game.js';
 import * as L from '../logic.js';
 
@@ -7,14 +8,27 @@ let tab = 'good';
 const dayWord = n => plural(n, ['день', 'дня', 'дней']);
 const daysText = h => (!h.days?.length || h.days.length === 7 ? 'каждый день' : WD_ORDER.filter(d => h.days.includes(d)).map(d => WD[d]).join(', '));
 
+// Плитка привычки для экрана «Сегодня»
+export function habitTile(h) {
+  const t = todayKey(), done = !!h.log[t], { cur } = L.goodStreak(h);
+  return `<button class="habit-tile ${done ? 'on' : ''}" data-act="habitToggle" data-id="${h.id}" data-k="${t}" aria-pressed="${done}">
+    ${ring(done ? 1 : 0, { size: 58, w: 4, color: 'var(--acc2)', inner: `<span class="hi">${esc(h.emoji || '✨')}</span>` })}
+    <span class="hn">${esc(h.name)}</span><span class="hs">${icon('flame')}${cur}</span></button>`;
+}
+export function badTile(h) {
+  const ok = !!h.log[todayKey()], d = L.cleanDays(h);
+  return `<div class="bad-row card"><div class="clean-num sm">${d}</div><div class="grow"><div class="ttl">${dayWord(d)} без «${esc(h.name)}»</div><div class="meta">${h.cost ? 'Сэкономлено ' + money(L.savedMoney(h)) : '🛡️ так держать'}</div></div>
+    <button class="btn small ${ok ? 'ok' : 'soft'}" data-act="habitHold" data-id="${h.id}">${ok ? icon('check') + ' Держусь' : '💪 Держусь'}</button></div>`;
+}
+
 export function goodRow(h) {
   const t = todayKey(), done = !!h.log[t], { cur } = L.goodStreak(h);
-  return `<div class="item"><button class="check ${done ? 'on' : ''}" data-act="habitToggle" data-id="${h.id}" data-k="${t}">${done ? '✓' : ''}</button>
+  return `<div class="item"><button class="check ${done ? 'on' : ''}" data-act="habitToggle" data-id="${h.id}" data-k="${t}">${icon('check')}</button>
     <div class="grow"><div class="ttl">${esc(h.emoji || '✨')} ${esc(h.name)}</div><div class="meta">🔥 ${cur} ${dayWord(cur)} подряд</div></div></div>`;
 }
 export function badRow(h) {
   const t = todayKey(), ok = !!h.log[t], d = L.cleanDays(h);
-  return `<div class="item"><button class="check ${ok ? 'on' : ''}" data-act="habitHold" data-id="${h.id}">${ok ? '✓' : ''}</button>
+  return `<div class="item"><button class="check ${ok ? 'on' : ''}" data-act="habitHold" data-id="${h.id}">${icon('check')}</button>
     <div class="grow"><div class="ttl">${esc(h.emoji || '🚫')} Без «${esc(h.name)}»</div><div class="meta">🛡️ ${d} ${dayWord(d)} · ${ok ? 'сегодня держусь 💪' : 'отметь, что держишься'}</div></div></div>`;
 }
 
@@ -34,7 +48,7 @@ function goodCard(h) {
   const { cur, best } = L.goodStreak(h);
   const t = todayKey(), done = !!h.log[t];
   return `<div class="card">
-    <div class="row"><button class="check big ${done ? 'on' : ''}" data-act="habitToggle" data-id="${h.id}" data-k="${t}">${done ? '✓' : ''}</button>
+    <div class="row"><button class="check big ${done ? 'on' : ''}" data-act="habitToggle" data-id="${h.id}" data-k="${t}">${icon('check')}</button>
       <div class="grow clickable" data-act="habitEdit" data-id="${h.id}"><div class="ttl">${esc(h.emoji || '✨')} ${esc(h.name)}</div><div class="meta">${daysText(h)} · ${ATTRS[h.attr]?.e || ''} ${ATTRS[h.attr]?.n || ''}</div></div>
       <div class="streak">🔥<b>${cur}</b></div></div>
     ${heat(h)}
@@ -95,7 +109,7 @@ function habitModal(h) {
           <div class="field"><label class="lbl">Сколько тратил в день, ${esc(state.settings.currency)}</label><input name="cost" inputmode="decimal" value="${h.cost || ''}" placeholder="например 150"></div>
         </div>
       </div>
-      ${isNew ? '' : `<button type="button" class="btn danger small" data-act="habitDelete" data-id="${h.id}">Удалить привычку</button>`}`,
+      ${isNew ? '' : `<button type="button" class="btn danger small" data-act="habitDelete" data-id="${h.id}">${icon('trash')} Удалить привычку</button>`}`,
     onOpen: f => {
       const sync = () => { const v = f.type.value; f.querySelector('.only-good').hidden = v !== 'good'; f.querySelector('.only-bad').hidden = v !== 'bad'; };
       f.type.addEventListener('change', sync); sync();
@@ -126,8 +140,9 @@ export const actions = {
     const h = state.habits.find(x => x.id === id);
     if (!h || k > todayKey()) return false;
     if (h.log[k]) {
+      const xp = habitXp(L.goodStreak(h).cur);
       delete h.log[k];
-      award(-habitXp(L.goodStreak(h).cur), 'Отмена привычки', h.attr);
+      award(-xp, 'Отмена привычки', h.attr);
     } else {
       h.log[k] = true;
       award(habitXp(L.goodStreak(h).cur), `${h.emoji || ''} ${h.name}`, h.attr);
@@ -149,18 +164,21 @@ export const actions = {
       }
     }
   },
-  habitSlip: async ({ id }) => {
+  habitSlip: ({ id }) => {
     const h = state.habits.find(x => x.id === id);
     if (!h) return false;
-    if (!(await confirmBox(`Записать срыв по «${h.name}»? Счётчик начнётся с нуля. Это нормально — главное не бросать.`, 'Записать'))) return false;
+    const u = snapshot();
     h.slips.push(todayKey());
     delete h.log[todayKey()];
     h.ms = {};
-    toast('Ничего страшного. Каждый день — новая попытка 🌱');
+    u('Срыв записан. Ничего страшного — каждый день новая попытка 🌱');
   },
-  habitDelete: async ({ id }) => {
+  habitDelete: ({ id }) => {
+    const h = state.habits.find(x => x.id === id);
+    if (!h) return false;
     closeModal();
-    if (!(await confirmBox('Удалить привычку и всю её историю?', 'Удалить'))) return false;
-    state.habits = state.habits.filter(h => h.id !== id);
+    const u = snapshot();
+    state.habits = state.habits.filter(x => x.id !== id);
+    u(`Привычка «${h.name}» удалена`);
   },
 };

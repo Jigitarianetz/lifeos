@@ -69,7 +69,8 @@ export function taskSort(a, b) {
   if (a.done !== b.done) return a.done ? 1 : -1;
   const da = a.date || '9999', db = b.date || '9999';
   if (da !== db) return da < db ? -1 : 1;
-  return (b.priority || 0) - (a.priority || 0);
+  if ((b.priority || 0) !== (a.priority || 0)) return (b.priority || 0) - (a.priority || 0);
+  return (a.time || '99').localeCompare(b.time || '99');
 }
 
 // ---------- Финансы ----------

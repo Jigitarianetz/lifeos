@@ -1,8 +1,10 @@
-// Общие помощники интерфейса: экранирование, модальные окна, тосты, графики.
-import { state, commit, todayKey, addDays, parseKey } from './store.js';
+// Общие помощники интерфейса: экранирование, модальные окна, тосты, отмена действий, графики.
+import { state, commit, todayKey, addDays, parseKey, replaceState } from './store.js';
+import { icon } from './icons.js';
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const MOODS = ['😣', '😕', '😐', '🙂', '😄'];
+export const ENERGY = ['🪫', '😪', '🙂', '⚡', '🚀'];
 export const WD = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
 export const WD_ORDER = [1, 2, 3, 4, 5, 6, 0];
 
@@ -43,15 +45,22 @@ export function seg(items, cur, act) {
   return `<div class="seg">${items.map(([v, l]) => `<button class="${v === cur ? 'on' : ''}" data-act="${act}" data-v="${v}">${l}</button>`).join('')}</div>`;
 }
 
+// Кольцо прогресса (SVG)
+export function ring(pct, { size = 54, w = 5, color = 'var(--acc)', inner = '' } = {}) {
+  const r = (size - w) / 2, c = 2 * Math.PI * r, p = Math.max(0, Math.min(1, pct || 0));
+  return `<span class="ring-mini" style="width:${size}px;height:${size}px"><svg viewBox="0 0 ${size} ${size}"><circle cx="${size / 2}" cy="${size / 2}" r="${r}" stroke-width="${w}" class="rbg"/><circle cx="${size / 2}" cy="${size / 2}" r="${r}" stroke-width="${w}" stroke="${color}" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - p)}" class="rfg"/></svg>${inner}</span>`;
+}
+
 export function toast(msg, kind = '') {
   const box = document.getElementById('toasts');
   if (!box) return;
+  while (box.children.length > 2) box.firstChild.remove();
   const t = document.createElement('div');
   t.className = 'toast ' + kind;
   t.textContent = msg;
   box.append(t);
-  setTimeout(() => t.classList.add('out'), 2600);
-  setTimeout(() => t.remove(), 3100);
+  setTimeout(() => t.classList.add('out'), 2400);
+  setTimeout(() => t.remove(), 2900);
 }
 
 export function notify(text) {
@@ -62,22 +71,54 @@ export function notify(text) {
     .then(r => r ? r.showNotification('LifeOS', opts) : new Notification('LifeOS', opts))
     .catch(() => {});
 }
+export const buzz = (ms = 10) => { try { navigator.vibrate?.(ms); } catch { /* */ } };
 
-export function closeModal() { document.getElementById('modal')?.remove(); }
+// ---------- Модальные окна ----------
+// Кнопка «Назад» на Android закрывает окно, а не приложение.
+let modalHist = false, ignorePop = false;
+function dropModal(instant) {
+  const m = document.getElementById('modal');
+  if (!m) return;
+  m.id = '';
+  m._onClose?.();
+  if (instant) { m.remove(); return; }
+  m.classList.add('closing');
+  setTimeout(() => m.remove(), 200);
+}
+export function resetModal() { dropModal(true); modalHist = false; }
+export function closeModal() {
+  if (!document.getElementById('modal')) return;
+  dropModal();
+  if (modalHist && history.state?.lifeosModal) { ignorePop = true; history.back(); }
+  modalHist = false;
+}
+window.addEventListener('popstate', () => {
+  if (ignorePop) { ignorePop = false; return; }
+  if (document.getElementById('modal')) { modalHist = false; dropModal(); }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.getElementById('modal')) closeModal(); });
 
-export function openModal({ title, body, submitText = 'Сохранить', onSubmit, onOpen, hideSubmit = false }) {
-  closeModal();
+export function openModal({ title, body, submitText = 'Сохранить', onSubmit, onOpen, onClose, hideSubmit = false, cls = '' }) {
+  dropModal(true);
   const wrap = document.createElement('div');
   wrap.className = 'modal-wrap';
   wrap.id = 'modal';
-  wrap.innerHTML = `<form class="modal" novalidate>
-    <div class="modal-head"><h3>${esc(title)}</h3><button type="button" class="icon-btn" data-close>✕</button></div>
+  wrap._onClose = onClose;
+  wrap.innerHTML = `<form class="modal ${cls}" novalidate>
+    <div class="grab"></div>
+    <div class="modal-head"><h3>${esc(title)}</h3><button type="button" class="icon-btn" data-close aria-label="Закрыть">${icon('close')}</button></div>
     <div class="modal-body">${body}</div>
-    ${hideSubmit ? '' : `<div class="modal-foot"><button type="button" class="btn ghost" data-close>Отмена</button><button class="btn primary" type="submit">${esc(submitText)}</button></div>`}
+    ${hideSubmit ? '' : `<div class="modal-foot"><button class="btn primary block" type="submit">${esc(submitText)}</button></div>`}
   </form>`;
   document.getElementById('overlay-root').append(wrap);
+  if (!modalHist) { history.pushState({ ...(history.state || {}), lifeosModal: 1 }, ''); modalHist = true; }
   const form = wrap.querySelector('form');
   wrap.addEventListener('click', e => { if (e.target === wrap || e.target.closest('[data-close]')) closeModal(); });
+  // Свайп вниз за шапку закрывает окно
+  let sy = null;
+  form.addEventListener('touchstart', e => { if (e.target.closest('.grab, .modal-head')) sy = e.touches[0].clientY; }, { passive: true });
+  form.addEventListener('touchmove', e => { if (sy != null) form.style.transform = `translateY(${Math.max(0, e.touches[0].clientY - sy)}px)`; }, { passive: true });
+  form.addEventListener('touchend', e => { if (sy == null) return; const dy = e.changedTouches[0].clientY - sy; sy = null; form.style.transform = ''; if (dy > 90) closeModal(); });
   form.addEventListener('submit', e => {
     e.preventDefault();
     const data = Object.fromEntries(new FormData(form));
@@ -85,7 +126,9 @@ export function openModal({ title, body, submitText = 'Сохранить', onSu
     if (res !== false) { closeModal(); commit(); }
   });
   onOpen?.(form);
-  setTimeout(() => form.querySelector('[autofocus]')?.focus(), 60);
+  // Клавиатура выезжает только для пустого поля: при редактировании она мешает
+  const af = form.querySelector('[autofocus]');
+  if (af && !af.value) setTimeout(() => af.focus(), 60);
   return form;
 }
 
@@ -95,12 +138,33 @@ export function confirmBox(text, okText = 'Да') {
     openModal({
       title: 'Подтверди', body: `<p>${esc(text)}</p>`, submitText: okText,
       onSubmit: () => { answered = true; resolve(true); },
+      onClose: () => { if (!answered) resolve(false); },
     });
-    const obs = new MutationObserver(() => {
-      if (!document.getElementById('modal')) { obs.disconnect(); if (!answered) resolve(false); }
-    });
-    obs.observe(document.getElementById('overlay-root'), { childList: true });
   });
+}
+
+// ---------- Отмена действий ----------
+// Снимок данных до изменения; после изменения внизу появляется плашка «Отменить».
+export function snapshot() {
+  const snap = JSON.stringify(state);
+  return msg => undoBar(msg, snap);
+}
+let undoTimer = null;
+function undoBar(msg, snap) {
+  document.getElementById('undo')?.remove();
+  clearTimeout(undoTimer);
+  const el = document.createElement('div');
+  el.id = 'undo';
+  el.className = 'undo';
+  el.innerHTML = `<span class="grow">${esc(msg)}</span><button type="button">${icon('undo')}Отменить</button>`;
+  el.querySelector('button').onclick = () => {
+    replaceState(JSON.parse(snap));
+    el.remove();
+    commit();
+    toast('Отменено');
+  };
+  document.body.append(el);
+  undoTimer = setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 300); }, 6000);
 }
 
 // Не даём экрану гаснуть (ночной режим, фокус)
@@ -115,4 +179,23 @@ document.addEventListener('visibilitychange', () => {
 
 export function daysPicker(name, selected = []) {
   return `<div class="days-pick">${WD_ORDER.map(d => `<label><input type="checkbox" name="${name}" value="${d}" ${selected.includes(d) ? 'checked' : ''}><span>${WD[d]}</span></label>`).join('')}</div>`;
+}
+
+// Быстрый выбор даты: чипы «Сегодня / Завтра / …» + поле даты
+export function datePick(name, value, { none = true, past = false } = {}) {
+  const t = todayKey();
+  const opts = past ? [[addDays(t, -2), 'Позавчера'], [addDays(t, -1), 'Вчера'], [t, 'Сегодня']] : [[t, 'Сегодня'], [addDays(t, 1), 'Завтра'], [addDays(t, 2), 'Послезавтра']];
+  if (none) opts.push(['', 'Без даты']);
+  return `<div class="date-pick" data-name="${name}">
+    <div class="chips">${opts.map(([v, l]) => `<button type="button" class="chip ${v === (value || '') ? 'on' : ''}" data-dv="${v}">${l}</button>`).join('')}</div>
+    <input type="date" name="${name}" value="${value || ''}">
+  </div>`;
+}
+export function bindDatePick(form) {
+  form.querySelectorAll('.date-pick').forEach(dp => {
+    const inp = dp.querySelector('input');
+    const sync = () => dp.querySelectorAll('[data-dv]').forEach(b => b.classList.toggle('on', b.dataset.dv === inp.value));
+    dp.addEventListener('click', e => { const b = e.target.closest('[data-dv]'); if (!b) return; inp.value = b.dataset.dv; sync(); });
+    inp.addEventListener('change', sync);
+  });
 }

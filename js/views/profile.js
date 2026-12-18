@@ -1,5 +1,5 @@
 import { state, todayKey, uid } from '../store.js';
-import { esc, bar, openModal, closeModal, confirmBox, toast, num, fmtDate } from '../ui.js';
+import { esc, bar, openModal, closeModal, toast, num, fmtDate , snapshot } from '../ui.js';
 import { levelInfo, ATTRS, ACH, todayQuests } from '../game.js';
 
 const FREEZE_COST = 50;
@@ -80,21 +80,22 @@ function rewardModal(r) {
 export const actions = {
   rewardNew: () => { rewardModal(null); return false; },
   rewardEdit: ({ id }) => { rewardModal(state.game.rewards.find(r => r.id === id)); return false; },
-  rewardDelete: ({ id }) => { closeModal(); state.game.rewards = state.game.rewards.filter(r => r.id !== id); },
-  buyReward: async ({ id }) => {
+  rewardDelete: ({ id }) => { closeModal(); const u = snapshot(); state.game.rewards = state.game.rewards.filter(r => r.id !== id); u('Награда удалена'); },
+  buyReward: ({ id }) => {
     const r = state.game.rewards.find(x => x.id === id);
     if (!r) return false;
     if (state.game.coins < r.cost) { toast(`Не хватает ${r.cost - state.game.coins} 🪙 — продолжай в том же духе!`); return false; }
-    if (!(await confirmBox(`Потратить ${r.cost} 🪙 на «${r.name}»?`, 'Купить'))) return false;
+    const u = snapshot();
     state.game.coins -= r.cost;
     state.game.purchases.push({ name: r.name, cost: r.cost, d: todayKey() });
-    toast(`🎉 Наслаждайся: ${r.name}! Ты это заслужил.`, 'level');
+    u(`🎉 Наслаждайся: ${r.name}! −${r.cost} 🪙`);
   },
   buyFreeze: () => {
     const g = state.game;
     if (g.freezes >= 3) { toast('Можно держать не больше 3 заморозок'); return false; }
     if (g.coins < FREEZE_COST) { toast(`Нужно ${FREEZE_COST} 🪙`); return false; }
+    const u = snapshot();
     g.coins -= FREEZE_COST; g.freezes++;
-    toast('❄️ Заморозка куплена');
+    u(`❄️ Заморозка куплена, −${FREEZE_COST} 🪙`);
   },
 };
