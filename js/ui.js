@@ -68,6 +68,7 @@ export function toast(msg, kind = '') {
 }
 
 export function notify(text) {
+  if (window.LifeOSNative) return; // уведомления показывает Android
   try { navigator.vibrate?.([200, 100, 200]); } catch { /* нет вибрации */ }
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
   const opts = { body: text, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png' };
@@ -174,9 +175,10 @@ function undoBar(msg, snap) {
 // Не даём экрану гаснуть (ночной режим, фокус)
 let wakeLock = null;
 export async function requestWake() {
+  if (window.LifeOSNative) { try { window.LifeOSNative.keepAwake(true); } catch { /* */ } return; }
   try { wakeLock = await navigator.wakeLock?.request('screen'); } catch { wakeLock = null; }
 }
-export function releaseWake() { try { wakeLock?.release(); } catch { /* */ } wakeLock = null; }
+export function releaseWake() { try { window.LifeOSNative?.keepAwake(false); } catch { /* */ } try { wakeLock?.release(); } catch { /* */ } wakeLock = null; }
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && document.querySelector('.fs[data-wake]')) requestWake();
 });

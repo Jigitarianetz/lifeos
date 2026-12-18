@@ -1,8 +1,8 @@
 // Service worker: приложение работает без интернета. При обновлении файлов поменяй VERSION.
-const VERSION = 'lifeos-v6';
+const VERSION = 'lifeos-v7';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',
-  'js/app.js', 'js/morph.js', 'js/store.js', 'js/icons.js', 'js/sheet.js', 'js/ui.js', 'js/logic.js', 'js/game.js', 'js/audio.js', 'js/pomo.js', 'js/alarms.js', 'js/overlays.js',
+  'js/app.js', 'js/morph.js', 'js/native.js', 'js/store.js', 'js/icons.js', 'js/sheet.js', 'js/ui.js', 'js/logic.js', 'js/game.js', 'js/audio.js', 'js/pomo.js', 'js/alarms.js', 'js/overlays.js',
   'js/views/today.js', 'js/views/tasks.js', 'js/views/habits.js', 'js/views/finance.js', 'js/views/focus.js', 'js/views/more.js',
   'js/views/journal.js', 'js/views/sleep.js', 'js/views/review.js', 'js/views/profile.js', 'js/views/settings.js',
   'icons/icon-192.png', 'icons/icon-512.png',

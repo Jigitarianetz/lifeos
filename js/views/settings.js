@@ -1,4 +1,5 @@
-import { state, todayKey, replaceState, resetState, daysBetween } from '../store.js';
+import { state, todayKey, replaceState, resetState, daysBetween, hooks } from '../store.js';
+const hooksRefresh = () => hooks.refresh();
 import { esc, toast, confirmBox, fmtDate } from '../ui.js';
 import { icon } from '../icons.js';
 
@@ -15,7 +16,8 @@ export function render() {
   const lb = s.lastBackup;
   const age = lb ? daysBetween(lb, todayKey()) : null;
   const canShare = !!(navigator.canShare && navigator.canShare({ files: [new File(['x'], 'x.json', { type: 'application/json' })] }));
-  const notif = 'Notification' in window ? Notification.permission : 'unsupported';
+  const native = window.LifeOSNative;
+  const notif = native ? (native.canNotify() ? 'granted' : 'native-off') : 'Notification' in window ? Notification.permission : 'unsupported';
   return `
   <div class="card"><div class="card-h"><h2>Профиль</h2></div>
     <div class="grid2">
@@ -36,10 +38,10 @@ export function render() {
   </div>
 
   <div class="card"><div class="card-h"><h2>Уведомления</h2></div>
-    ${notif === 'granted' ? '<div class="ok">✓ Разрешены</div>' : notif === 'denied' ? '<div class="bad">Запрещены — включи в настройках сайта в браузере</div>' : notif === 'unsupported' ? '<div class="muted">Этот браузер не поддерживает уведомления</div>' : '<button class="btn" data-act="askNotif">Разрешить уведомления</button>'}
+    ${notif === 'granted' ? '<div class="ok">✓ Разрешены</div>' : notif === 'denied' ? '<div class="bad">Запрещены — включи в настройках сайта в браузере</div>' : notif === 'native-off' ? '<button class="btn" data-act="askNotifNative">Разрешить уведомления</button><div class="meta mt-s">Если кнопка не сработала — включи уведомления LifeOS в настройках телефона.</div>' : notif === 'unsupported' ? '<div class="muted">Этот браузер не поддерживает уведомления</div>' : '<button class="btn" data-act="askNotif">Разрешить уведомления</button>'}
   </div>
 
-  <details class="card more-f"><summary><b>Как установить на телефон</b></summary>
+  <details class="card more-f web-only"><summary><b>Как установить на телефон</b></summary>
     <div class="small rules mt-s">
       <div><b>Android (Chrome):</b> открой сайт приложения → меню ⋮ → «Добавить на главный экран» / «Установить приложение».</div>
       <div><b>iPhone (Safari):</b> кнопка «Поделиться» → «На экран Домой».</div>
@@ -68,6 +70,11 @@ export const actions = {
   setName: (ds, el) => { state.settings.name = el.value; },
   setCurrency: (ds, el) => { state.settings.currency = el.value; },
   backupDownload: () => {
+    if (window.LifeOSNative) {
+      const ok = window.LifeOSNative.saveFile(fileName(), JSON.stringify({ app: 'LifeOS', exported: new Date().toISOString(), state }, null, 1));
+      if (ok) { state.settings.lastBackup = todayKey(); toast('Копия сохранена в папку «Загрузки»'); } else toast('Не удалось сохранить файл', 'warn');
+      return;
+    }
     const url = URL.createObjectURL(backupBlob());
     const a = document.createElement('a');
     a.href = url; a.download = fileName();
@@ -96,6 +103,7 @@ export const actions = {
       toast('Данные восстановлены ✅');
     } catch (e) { toast('Ошибка: ' + e.message, 'warn'); return false; }
   },
+  askNotifNative: () => { try { window.LifeOSNative.askNotify(); } catch { /* */ } setTimeout(() => hooksRefresh(), 1500); return false; },
   askNotif: async () => {
     try { await Notification.requestPermission(); } catch { /* */ }
   },

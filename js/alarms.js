@@ -10,6 +10,7 @@ export let ringing = null;
 
 // Задача со временем: в нужную минуту — уведомление, сигнал и строка на экране
 export function remindTasks() {
+  if (window.LifeOSNative) return; // в Android-приложении напоминает система
   const hm = timeHM(new Date()), tk = todayKey();
   let hit = false;
   for (const x of state.tasks) {
@@ -21,7 +22,14 @@ export function remindTasks() {
   if (hit) { try { chime(); } catch { /* звук недоступен */ } save(); }
 }
 
+// Android: будильник выключили на системном экране — начисляем опыт и закрываем запись сна
+export function nativeStopped(e) {
+  if (e.byUser && !e.snoozes) award(15, 'Подъём без «ещё 5 минут»', 'body');
+  if (state.sleepSession) endSleep();
+}
+
 export function tick() {
+  if (window.LifeOSNative) return; // в Android-приложении звонит система
   if (ringing) return;
   const now = new Date();
   const hm = timeHM(now), wd = now.getDay(), tk = todayKey();

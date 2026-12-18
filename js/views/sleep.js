@@ -39,7 +39,7 @@ export function render() {
       <div class="item"><div class="grow clickable" data-act="alarmEdit" data-id="${a.id}"><div class="alarm-time ${a.on ? '' : 'muted'}">${a.time}</div><div class="meta">${esc(a.label || 'Будильник')} · ${daysText(a)}${a.sound && a.sound !== 'melody' ? ' · 🎵' : ''}</div></div>
       <button class="switch ${a.on ? 'on' : ''}" data-act="alarmToggle" data-id="${a.id}" aria-label="Вкл/выкл"><i></i></button></div>`).join('')
     : '<div class="empty">Будильников пока нет</div>'}
-    <div class="meta mt-s">Звонит, только пока приложение открыто — включай «Лечь спать».</div>
+    <div class="meta mt-s">${window.LifeOSNative ? 'Зазвонит, даже если приложение закрыто. Звук — системная мелодия будильника.' : 'Звонит, только пока приложение открыто — включай «Лечь спать».'}</div>
   </div>
 
   <div class="card"><div class="card-h"><h2>Сон</h2><button class="btn small ghost" data-act="sleepAdd">＋ Вручную</button></div>

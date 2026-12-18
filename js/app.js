@@ -2,6 +2,7 @@ import { state, save, hooks } from './store.js';
 import { levelInfo, checkQuests, checkAchievements, applyFreezes, gameOn } from './game.js';
 import { buzz, resetModal, toast, esc } from './ui.js';
 import { morph } from './morph.js';
+import { isNative, syncNative, pullNative, nativeBars } from './native.js';
 import { icon } from './icons.js';
 import * as P from './pomo.js';
 import * as AL from './alarms.js';
@@ -46,6 +47,7 @@ function applyTheme() {
   const mode = t === 'auto' ? (darkMq.matches ? 'dark' : 'light') : t;
   document.documentElement.dataset.theme = mode;
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', mode === 'dark' ? '#07080c' : '#f3f0ea');
+  nativeBars(mode === 'dark');
 }
 darkMq.addEventListener?.('change', applyTheme);
 
@@ -257,11 +259,21 @@ applyTheme();
 applyFreezes();
 render();
 
+// Android-приложение: системные будильники и события, пришедшие при закрытом приложении
+if (isNative) {
+  document.documentElement.classList.add('native');
+  hooks.afterSave = syncNative;
+  window.__lifeosNative = () => pullNative(AL.nativeStopped);
+  syncNative();
+  window.__lifeosNative();
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') window.__lifeosNative(); });
+}
+
 hooks.saveError = () => toast('⚠️ Не удалось сохранить: в браузере закончилось место', 'warn');
 // Просим браузер не удалять данные приложения при нехватке места
 if (state.tasks.length + state.habits.length + state.tx.length > 0) navigator.storage?.persist?.().catch(() => {});
 
-if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+if (!isNative && 'serviceWorker' in navigator && location.protocol !== 'file:') {
   const hadSW = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then(reg => {
     // приложение долго открыто — проверяем обновление при возврате в него

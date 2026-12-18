@@ -85,7 +85,7 @@ function load() {
 export const state = load();
 
 export function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(state)); }
+  try { localStorage.setItem(KEY, JSON.stringify(state)); hooks.afterSave?.(); }
   catch (e) { console.error('Не удалось сохранить', e); if (!saveFailed) { saveFailed = true; hooks.saveError?.(); } }
 }
 export function commit() { save(); hooks.refresh(); }
