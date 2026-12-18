@@ -2,6 +2,7 @@
 const KEY = 'lifeos.v1';
 
 export const hooks = { refresh() {} };
+let saveFailed = false;
 
 export const pad = n => String(n).padStart(2, '0');
 export const dateKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -85,7 +86,7 @@ export const state = load();
 
 export function save() {
   try { localStorage.setItem(KEY, JSON.stringify(state)); }
-  catch (e) { console.error('Не удалось сохранить', e); }
+  catch (e) { console.error('Не удалось сохранить', e); if (!saveFailed) { saveFailed = true; hooks.saveError?.(); } }
 }
 export function commit() { save(); hooks.refresh(); }
 

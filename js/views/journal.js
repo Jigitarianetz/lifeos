@@ -21,6 +21,12 @@ export function render() {
   const d = L.dayGet(k);
   const tags = [...new Set([...TAGS, ...state.customTags, ...(d.tags || [])])];
   const ins = L.insights();
+  // сначала отмеченные и самые частые теги, остальные — под «Ещё»
+  const used = {}; for (const x of Object.values(state.days)) for (const tg of x.tags || []) used[tg] = (used[tg] || 0) + 1;
+  const sorted = [...tags].sort((a, b) => (d.tags?.includes(b) ? 1 : 0) - (d.tags?.includes(a) ? 1 : 0) || (used[b] || 0) - (used[a] || 0));
+  const nTop = Math.max(8, (d.tags || []).length);
+  const tagsTop = sorted.slice(0, nTop), tagsRest = sorted.slice(nTop);
+  const chip = tg => `<button class="chip ${d.tags?.includes(tg) ? 'on' : ''}" data-act="tagToggle" data-tag="${esc(tg)}" data-k="${k}">${esc(tg)}</button>`;
   const moodChart = [];
   for (let i = 29; i >= 0; i--) {
     const dk = addDays(t, -i), m = L.dayGet(dk).mood;
@@ -36,7 +42,8 @@ export function render() {
   </div>
 
   <div class="card"><div class="card-h"><h2>🏷️ Что было в этот день</h2><button class="btn small ghost" data-act="tagNew">＋ Свой</button></div>
-    <div class="chips">${tags.map(tg => `<button class="chip ${d.tags?.includes(tg) ? 'on' : ''}" data-act="tagToggle" data-tag="${esc(tg)}" data-k="${k}">${esc(tg)}</button>`).join('')}</div>
+    <div class="chips">${tagsTop.map(chip).join('')}</div>
+    ${tagsRest.length ? `<details class="more-f mt-s"><summary>Ещё ${tagsRest.length}</summary><div class="chips">${tagsRest.map(chip).join('')}</div></details>` : ''}
   </div>
 
   <div class="card"><div class="card-h"><h2>📌 События дня</h2></div>
@@ -45,13 +52,13 @@ export function render() {
   </div>
 
   <div class="card"><div class="card-h"><h2>📖 Дневник</h2></div>
-    ${PROMPTS.map(([f, q]) => `<div class="field"><div class="row"><label class="lbl grow">${q}</label>${mic('#j-' + f)}</div><textarea id="j-${f}" rows="${f === 'note' ? 4 : 2}" data-input="jField" data-f="${f}" data-k="${k}">${esc(d.j?.[f] || '')}</textarea></div>`).join('')}
+    ${PROMPTS.map(([f, q]) => `<div class="field"><div class="row"><label class="lbl grow">${q}</label>${mic('#j-' + f)}</div><textarea id="j-${f}" rows="1" class="grow-ta" data-input="jField" data-f="${f}" data-k="${k}">${esc(d.j?.[f] || '')}</textarea></div>`).join('')}
   </div>
 
   <div class="card"><div class="card-h"><h2>🔍 Что на меня влияет</h2></div>
     ${bars(moodChart, { h: 80, fmt: v => MOODS[v - 1] || '' })}
     ${!ins.enough ? `<div class="empty">Отмечай настроение и теги хотя бы 4–5 дней — здесь появятся выводы. Сейчас дней: ${ins.count}.</div>` :
-    `<div class="meta mb">Среднее настроение: <b>${ins.all.toFixed(1)}</b> из 5. Ниже — как меняется настроение в дни с этим фактором.</div>
+    `<div class="meta mb">Среднее настроение: <b>${ins.all.toFixed(1)}</b> из 5. Цифра справа — насколько оно выше или ниже в такие дни.</div>
       ${ins.list.length ? ins.list.slice(0, 10).map(x => `<div class="item"><div class="grow">${esc(x.label)} <span class="muted small">(${x.n} дн.)</span></div><b class="${x.diff >= 0 ? 'ok' : 'bad'}">${x.diff >= 0 ? '▲ +' : '▼ '}${x.diff.toFixed(1)}</b></div>`).join('') : '<div class="empty">Пока мало разных дней для сравнения.</div>'}`}
   </div>`;
 }

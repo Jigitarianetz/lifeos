@@ -1,5 +1,5 @@
 import { state, todayKey, monthKey, uid, parseKey, daysBetween } from '../store.js';
-import { esc, openModal, closeModal, seg, bar, money, bars, fmtDate, num, toast, snapshot, datePick, bindDatePick } from '../ui.js';
+import { esc, openModal, closeModal, seg, bar, money, moneyHtml, bars, fmtDate, num, toast, snapshot, datePick, bindDatePick } from '../ui.js';
 import { icon } from '../icons.js';
 import { grant, revoke } from '../game.js';
 import * as L from '../logic.js';
@@ -38,9 +38,9 @@ function overview() {
   const savedAll = L.badList().reduce((s, h) => s + L.savedMoney(h), 0);
   return `
     <div class="grid3">
-      <div class="mini card"><b class="ok">${money(inc)}</b><span>доходы</span></div>
-      <div class="mini card"><b class="bad">${money(exp)}</b><span>расходы</span></div>
-      <div class="mini card"><b>${money(bal)}</b><span>баланс</span></div>
+      <div class="mini card"><span>Доходы</span><b class="ok">${moneyHtml(inc)}</b></div>
+      <div class="mini card"><span>Расходы</span><b class="bad">${moneyHtml(exp)}</b></div>
+      <div class="mini card"><span>Остаток</span><b class="${bal < 0 ? 'bad' : ''}">${moneyHtml(bal)}</b></div>
     </div>
     ${budget}
     <div class="card"><div class="card-h"><h2>Расходы по категориям</h2></div>${catRows || '<div class="empty">Расходов в этом месяце пока нет</div>'}</div>

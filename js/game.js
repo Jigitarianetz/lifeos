@@ -46,6 +46,18 @@ export function revoke(key, quiet = false, label = 'Отметка снята') 
 }
 export const hasGrant = key => !!state.game.once?.[key];
 
+// Несколько наград подряд показываем одной строкой, чтобы не закрывать экран
+let xpQ = [], xpT = null;
+function xpToast(xp, reason) {
+  xpQ.push({ xp, reason });
+  clearTimeout(xpT);
+  xpT = setTimeout(() => {
+    const q = xpQ; xpQ = [];
+    const sum = q.reduce((s, x) => s + x.xp, 0);
+    toast(q.length === 1 ? `+${sum} XP · ${short(q[0].reason)}` : `+${sum} XP · ${short(q[0].reason)} и ещё ${q.length - 1}`, 'xp');
+  }, 220);
+}
+
 export function award(xp, reason, attr, key) {
   if (!xp) return;
   const g = state.game;
@@ -55,7 +67,7 @@ export function award(xp, reason, attr, key) {
   g.coins = Math.max(0, g.coins + Math.sign(xp) * Math.ceil(Math.abs(xp) / 5));
   g.log.push({ d: todayKey(), xp, r: reason, ...(key ? { k: key } : {}) });
   if (g.log.length > 1000) g.log.splice(0, g.log.length - 1000);
-  if (xp > 0 && gameOn()) toast(`+${xp} XP · ${short(reason)}`, 'xp');
+  if (xp > 0 && gameOn()) xpToast(xp, reason);
   const after = levelInfo().level;
   if (after > before) {
     g.coins += after * 10;

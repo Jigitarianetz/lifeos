@@ -4,6 +4,8 @@ import { levelInfo, ATTRS, ACH, todayQuests } from '../game.js';
 
 const FREEZE_COST = 50;
 
+const achTile = a => `<div class="ach ${state.game.ach[a.id] ? 'on' : ''}"><div class="ach-e">${a.e}</div><div class="ach-n">${esc(a.n)}</div><div class="ach-d">${esc(a.d)}</div></div>`;
+
 export function render() {
   const lv = levelInfo(), g = state.game;
   const maxAttr = Math.max(50, ...Object.values(g.attrs));
@@ -34,11 +36,12 @@ export function render() {
     ${g.purchases.length ? `<div class="meta mt">Последние покупки: ${g.purchases.slice(-5).reverse().map(p => `${esc(p.name)} (${fmtDate(p.d)})`).join(', ')}</div>` : ''}
   </div>
 
-  <div class="card"><div class="card-h"><h2>🏆 Достижения</h2></div>
-    <div class="ach-grid">${ACH.map(a => `<div class="ach ${g.ach[a.id] ? 'on' : ''}" title="${esc(a.d)}"><div class="ach-e">${a.e}</div><div class="ach-n">${esc(a.n)}</div><div class="ach-d">${esc(a.d)}</div></div>`).join('')}</div>
+  <div class="card"><div class="card-h"><h2>🏆 Достижения</h2><span class="meta">${unlocked} из ${ACH.length}</span></div>
+    ${unlocked ? `<div class="ach-grid">${ACH.filter(a => g.ach[a.id]).map(achTile).join('')}</div>` : '<div class="empty">Первое достижение — за первую выполненную задачу</div>'}
+    <details class="more-f mt-s"><summary>Ещё не получены: ${ACH.length - unlocked}</summary><div class="ach-grid">${ACH.filter(a => !g.ach[a.id]).map(achTile).join('')}</div></details>
   </div>
 
-  <div class="card"><div class="card-h"><h2>Как зарабатывать опыт</h2></div>
+  <details class="card more-f"><summary><b>Как зарабатывать опыт</b></summary>
     <div class="rules">
       <div>✅ Задача: <b>+10 / 15 / 25</b> (по приоритету)</div>
       <div>🌱 Привычка: <b>+5…15</b> — чем длиннее серия, тем больше</div>
@@ -51,11 +54,11 @@ export function render() {
       <div>🪞 Обзор недели: <b>+30</b> · 🏆 Достижение: <b>+50</b></div>
       <div>⬆️ Новый уровень: <b>+10 🪙 × уровень</b></div>
     </div>
-  </div>
+  </details>
 
   <div class="card" id="history"><div class="card-h"><h2>За что начислено</h2></div>
     <div class="meta mb">Снял отметку или удалил запись — награда списывается.</div>
-    ${g.log.slice(-20).reverse().map(l => `<div class="item"><span class="muted small">${fmtDate(l.d)}</span><div class="grow ellipsis">${esc(l.r)}</div><b class="${l.xp > 0 ? 'ok' : 'bad'}">${l.xp > 0 ? '+' : ''}${l.xp} XP</b>${l.xp > 0 ? `<span class="muted small">🪙${Math.ceil(l.xp / 5)}</span>` : ''}</div>`).join('') || '<div class="empty">Пока пусто</div>'}
+    ${g.log.slice(-8).reverse().map(l => `<div class="item"><span class="muted small">${fmtDate(l.d)}</span><div class="grow ellipsis">${esc(l.r)}</div><b class="${l.xp > 0 ? 'ok' : 'bad'}">${l.xp > 0 ? '+' : ''}${l.xp} XP</b>${l.xp > 0 ? `<span class="muted small">🪙${Math.ceil(l.xp / 5)}</span>` : ''}</div>`).join('') || '<div class="empty">Пока пусто</div>'}
   </div>`;
 }
 

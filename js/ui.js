@@ -16,6 +16,8 @@ export function plural(n, [one, few, many]) {
   return many;
 }
 export const num = v => { const n = parseFloat(String(v ?? '').replace(',', '.').replace(/\s/g, '')); return isFinite(n) ? n : 0; };
+// Сумма крупно, валюта мелко — число не переносится на вторую строку
+export const moneyHtml = n => `<span class="sum">${Math.round(+n || 0).toLocaleString('ru-RU')}<small>${esc(state.settings.currency || '')}</small></span>`;
 export function money(n) { return Math.round(+n || 0).toLocaleString('ru-RU') + ' ' + (state.settings.currency || ''); }
 
 export function fmtDate(k) {
@@ -58,6 +60,8 @@ export function toast(msg, kind = '') {
   const t = document.createElement('div');
   t.className = 'toast ' + kind;
   t.textContent = msg;
+  t.setAttribute('role', 'status');
+  t.onclick = () => t.remove();
   box.append(t);
   setTimeout(() => t.classList.add('out'), 2400);
   setTimeout(() => t.remove(), 2900);

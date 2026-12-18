@@ -31,7 +31,8 @@ html, body { margin: 0; background: var(--bg); color: var(--text); font: 500 15p
 body { background: transparent; padding-bottom: calc(110px + env(safe-area-inset-bottom)); min-height: 100vh; overflow-x: hidden; }
 body::before { content: ''; position: fixed; inset: -20%; z-index: -1; pointer-events: none;
   background: radial-gradient(40% 35% at 15% 10%, var(--aur1), transparent 70%), radial-gradient(45% 40% at 95% 35%, var(--aur2), transparent 70%), radial-gradient(50% 40% at 20% 100%, var(--aur3), transparent 70%);
-  animation: aurora 24s ease-in-out infinite alternate; }
+  }
+@media (min-width: 900px) and (hover: hover) { body::before { animation: aurora 24s ease-in-out infinite alternate; } }
 @keyframes aurora { to { transform: translate3d(4%, 3%, 0) scale(1.08); } }
 a { color: inherit; text-decoration: none; }
 h1 { font: 600 27px/1.12 var(--display); letter-spacing: -.6px; margin: 4px 0 0; }
@@ -107,7 +108,7 @@ button.card { width: 100%; text-align: left; font: inherit; color: inherit; }
 .clickable { cursor: pointer; }
 .ellipsis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .empty { color: var(--muted); font-size: 14px; font-weight: 600; padding: 14px 6px; text-align: center; }
-.hint { text-align: center; color: var(--faint); font-size: 12px; font-weight: 650; margin: -4px 0 12px; }
+.hint { text-align: center; color: var(--muted); font-size: 12px; font-weight: 650; margin: -4px 0 12px; }
 .note { margin-top: 10px; font-size: 12.5px; color: var(--muted); background: var(--bg2); border-radius: 14px; padding: 10px 12px; }
 .note-card { border-color: color-mix(in srgb, var(--acc) 40%, transparent); background: color-mix(in srgb, var(--acc) 12%, transparent); font-size: 14px; font-weight: 650; }
 .emoji { font-size: 20px; width: 28px; text-align: center; flex: none; }
@@ -264,7 +265,7 @@ label.mood span { display: block; }
 .ring-mini .rfg { transition: stroke-dashoffset .8s var(--ease); }
 .hi { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; font-size: 21px; background: var(--bg2); transition: all .4s var(--spring); }
 .habit-tile.on .hi { background: color-mix(in srgb, var(--acc2) 30%, transparent); box-shadow: 0 0 22px -4px var(--acc2); transform: scale(1.05); }
-.hn { font-size: 12px; font-weight: 750; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 4px; }
+.hn { font-size: 12px; font-weight: 750; max-width: 100%; overflow: hidden; padding: 0 2px; font-size: 11.5px; line-height: 1.2; min-height: 2.4em; text-align: center; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: break-word; hyphens: auto; }
 .hs { font-size: 11px; color: var(--muted); font-weight: 700; display: flex; align-items: center; gap: 2px; }
 .hs .i { width: 12px; height: 12px; color: #ff8a4c; }
 .bad-row { display: flex; align-items: center; gap: 14px; padding: 14px 16px; }
@@ -283,7 +284,7 @@ label.mood span { display: block; }
 .face { font-size: 40px; text-align: center; margin: 6px 0; animation: pop .4s var(--spring); }
 @keyframes pop { from { transform: scale(.6); opacity: 0; } }
 .mood-mini { display: flex; justify-content: space-between; }
-.mood-mini button { border: 0; background: none; font-size: 18px; padding: 4px 0; flex: 1; border-radius: 10px; opacity: .45; transition: all .25s var(--spring); }
+.mood-mini button { border: 0; background: none; font-size: 18px; padding: 4px 0; min-height: 38px; flex: 1; border-radius: 10px; opacity: .45; transition: all .25s var(--spring); }
 .mood-mini button.on { opacity: 1; transform: scale(1.2); }
 
 /* Разделы */
@@ -403,7 +404,7 @@ label.mood span { display: block; }
 
 /* Тосты */
 #toasts { position: fixed; top: calc(12px + env(safe-area-inset-top)); left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; z-index: 300; pointer-events: none; }
-.toast { background: var(--card-solid); border: 1px solid var(--line); padding: 10px 16px; border-radius: 16px; font-size: 13.5px; font-weight: 700; box-shadow: 0 12px 30px -12px rgba(0, 0, 0, .5); animation: drop .4s var(--spring); transition: opacity .4s, transform .4s; max-width: 92vw; }
+.toast { pointer-events: auto; cursor: pointer; background: var(--card-solid); border: 1px solid var(--line); padding: 10px 16px; border-radius: 16px; font-size: 13.5px; font-weight: 700; box-shadow: 0 12px 30px -12px rgba(0, 0, 0, .5); animation: drop .4s var(--spring); transition: opacity .4s, transform .4s; max-width: 92vw; }
 @keyframes drop { from { transform: translateY(-20px); opacity: 0; } }
 .toast.xp { color: var(--gold); }
 .toast.level { background: linear-gradient(135deg, var(--acc), var(--acc3)); border: 0; color: #fff; }
@@ -451,3 +452,78 @@ details.more-f > summary::-webkit-details-marker { display: none; }
 details.more-f > summary::before { content: '›'; display: inline-block; font-size: 18px; transition: transform .2s; }
 details.more-f[open] > summary::before { transform: rotate(90deg); }
 details.more-f[open] > summary { margin-bottom: 8px; }
+
+/* ================= Улучшения: понятность, удобство, компьютер ================= */
+/* Видимая рамка при управлении с клавиатуры */
+:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+input:focus-visible, select:focus-visible, textarea:focus-visible { outline: none; }
+.tab.desk, .kbd-hint { display: none; }
+
+/* Сумма крупно, валюта мелко */
+.sum { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sum small { font: 700 .62em var(--font); color: var(--muted); margin-left: 4px; letter-spacing: 0; }
+.mini .sum { font-size: inherit; font-weight: inherit; color: inherit; }
+.grid3 .mini.card { padding: 13px 8px; gap: 4px; }
+.grid3 .mini b { font-size: clamp(15px, 4.6vw, 19px); letter-spacing: -.3px; }
+
+/* «С чего начать» */
+.start { border-color: color-mix(in srgb, var(--acc2) 40%, transparent); padding-bottom: 8px; }
+.start .card-h { margin-bottom: 4px; } .start .card-h h2 { flex: 1; }
+.step { display: flex; align-items: center; gap: 12px; width: 100%; border: 0; background: none; padding: 10px 2px; font-weight: 700; text-align: left; border-radius: 14px; }
+.step + .step { box-shadow: 0 -1px 0 var(--line); }
+.step > .i { color: var(--faint); width: 16px; height: 16px; }
+.step.done { color: var(--faint); text-decoration: line-through; }
+.step .check { width: 24px; height: 24px; border-radius: 8px; }
+.flash { animation: flash 1.5s var(--ease); }
+@keyframes flash { 20%, 60% { box-shadow: 0 0 0 3px var(--acc2), var(--shadow); } }
+
+/* Поля дневника растут вместе с текстом */
+.grow-ta { field-sizing: content; min-height: 46px; max-height: 40vh; resize: none; }
+details.card.more-f > summary { padding: 0; color: var(--text); font-size: 15px; }
+details.card.more-f[open] > summary { margin-bottom: 12px; }
+.card .seg { margin-bottom: 4px; }
+
+/* Живость: новые строки появляются мягко, вкладка «подпрыгивает» при выборе */
+.list > .swipe, .card > .swipe { animation: rowIn .32s var(--ease); }
+@keyframes rowIn { from { opacity: 0; transform: translateY(-8px); } }
+.tab.on .i { animation: tabPop .45s var(--spring); }
+@keyframes tabPop { from { transform: scale(.7); } }
+.habit-tile.on .hi { animation: tabPop .5s var(--spring); }
+.fab .i { transition: transform .35s var(--spring); }
+body:has(#modal) .fab .i { transform: rotate(45deg); }
+.pill.coin-pill { transition: transform .3s var(--spring); }
+
+@media (hover: hover) {
+  .btn:hover { filter: brightness(1.08); }
+  .tab:hover { color: var(--text); }
+  .chip:hover, .qa:hover, .step:not(:disabled):hover { border-color: var(--acc); background: color-mix(in srgb, var(--acc) 10%, transparent); }
+  a.card:hover, .tile:hover, .card.clickable:hover { border-color: color-mix(in srgb, var(--acc) 45%, transparent); }
+  .item .clickable:hover .ttl { color: var(--acc); }
+  .habit-tile:hover { transform: translateY(-2px); }
+}
+
+/* ---------- Компьютер: боковое меню и две колонки ---------- */
+@media (min-width: 1000px) {
+  body { padding-left: 236px; padding-bottom: 40px; }
+  #nav { left: 18px; top: 18px; bottom: 18px; transform: none; flex-direction: column; align-items: stretch; width: 204px; padding: 12px; gap: 3px; overflow-y: auto; }
+  .tab, .tab.desk { display: flex; width: auto; height: 44px; flex: none; flex-direction: row; justify-content: flex-start; gap: 12px; padding: 0 14px; border-radius: 15px; }
+  .tab small { font-size: 14px; }
+  .tab.desk:first-of-type { margin-top: 0; }
+  .fab { order: -1; width: auto; height: 50px; margin: 0 0 12px; border-radius: 17px; display: flex; align-items: center; justify-content: center; gap: 8px; flex: none; background: linear-gradient(135deg, var(--acc), var(--acc3)); }
+  .fab::after { content: 'Добавить'; font-weight: 800; font-size: 15px; }
+  .fab:active { transform: scale(.96); }
+  body:has(#modal) .fab .i { transform: none; }
+  .kbd-hint { display: block; margin-top: auto; padding: 12px 6px 2px; font-size: 11.5px; color: var(--faint); font-weight: 650; line-height: 1.9; }
+  kbd { font: 700 11px var(--font); border: 1px solid var(--line); border-radius: 6px; padding: 2px 5px; background: var(--bg2); color: var(--muted); }
+  .top-in, main { max-width: 660px; }
+  body[data-route="today"] .top-in, body[data-route="today"] main { max-width: 1060px; }
+  .top-in .icon-btn[href="#more"] { display: none; }
+  .today-grid { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, .88fr); gap: 0 22px; align-items: start; }
+  .tcol > .sec.first { margin-top: 0; }
+  .undo { left: calc(50% + 118px); bottom: 24px; }
+  #toasts { left: 236px; }
+  .hero { margin-bottom: 20px; }
+  h1 { font-size: 30px; }
+  h1 br { display: none; } h1 em { margin-left: 8px; }
+  .hint { display: none; }
+}

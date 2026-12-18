@@ -1,6 +1,7 @@
 import { state, save, hooks } from './store.js';
 import { levelInfo, checkQuests, checkAchievements, applyFreezes, gameOn } from './game.js';
-import { buzz, resetModal } from './ui.js';
+import { buzz, resetModal, toast, esc } from './ui.js';
+import { morph } from './morph.js';
 import { icon } from './icons.js';
 import * as P from './pomo.js';
 import * as AL from './alarms.js';
@@ -22,6 +23,8 @@ const ROUTES = { today, tasks, habits, finance, focus, more, journal, sleep, rev
 const TITLES = { today: 'Сегодня', tasks: 'Задачи', habits: 'Привычки', finance: 'Деньги', focus: 'Фокус', more: 'Разделы', journal: 'Дневник', sleep: 'Сон и будильник', review: 'Обзор недели', profile: 'Профиль', settings: 'Настройки' };
 const NAV = [['today', 'home', 'Сегодня'], ['tasks', 'tasks', 'Задачи'], null, ['finance', 'wallet', 'Деньги'], ['focus', 'timer', 'Фокус']];
 const IN_MORE = ['habits', 'journal', 'sleep', 'review', 'profile', 'settings'];
+// На компьютере все разделы видны сразу в боковом меню
+const DESK = [['habits', 'habits', 'Привычки'], ['journal', 'book', 'Дневник'], ['sleep', 'moon', 'Сон'], ['review', 'mirror', 'Обзор недели'], ['profile', 'trophy', 'Профиль'], ['settings', 'settings', 'Настройки']];
 
 const actions = Object.assign({}, ...Object.values(ROUTES).map(v => v.actions || {}), overlays.actions, sheet.actions);
 actions.txNew = finance.actions.txNew;
@@ -54,16 +57,30 @@ function render() {
   save();
   const v = ROUTES[route];
   const view = document.getElementById('view');
-  const y = window.scrollY;
-  view.innerHTML = v.render();
-  v.mount?.(view);
-  renderTop();
-  renderNav();
+  let html;
+  try { html = v.render(); }
+  catch (e) { console.error(e); html = crashCard(e); }
+  document.body.dataset.route = route;
   if (route !== lastRoute) {
+    // новый экран — рисуем целиком и проигрываем появление
+    view.innerHTML = html;
     window.scrollTo(0, 0);
     view.classList.remove('enter'); void view.offsetWidth; view.classList.add('enter');
     lastRoute = route;
-  } else if (Math.abs(window.scrollY - y) > 2) window.scrollTo(0, y);
+  } else {
+    // тот же экран — меняем только изменившееся, без мигания
+    try { morph(view, html); } catch (e) { console.error(e); view.innerHTML = html; }
+  }
+  try { v.mount?.(view); } catch (e) { console.error(e); }
+  renderTop();
+  renderNav();
+}
+// Если экран сломался — не оставляем пустую страницу и даём сохранить данные
+function crashCard(e) {
+  return `<div class="card center"><div class="big-emoji">🛠️</div><h2>Этот экран не открылся</h2>
+    <p class="muted small">Данные целы. Сохрани копию и открой главный экран.</p>
+    <p class="meta">${esc(e?.message || '')}</p>
+    <div class="row center gap wrap mt"><a class="btn primary" href="#today">На главную</a><button class="btn" data-act="backupDownload">Скачать копию данных</button></div></div>`;
 }
 hooks.refresh = render;
 
@@ -71,20 +88,21 @@ function renderTop() {
   const lv = levelInfo();
   const sub = IN_MORE.includes(route);
   const C = 2 * Math.PI * 16;
-  document.getElementById('topbar').innerHTML = `<div class="top-in">
+  morph(document.getElementById('topbar'), `<div class="top-in">
     ${sub ? `<a href="#more" class="icon-btn" aria-label="Назад">${icon('back')}</a>`
       : !gameOn() ? '<span class="lvl-gap"></span>' : `<a href="#profile" class="lvl" aria-label="Уровень ${lv.level}"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="16" class="rbg"/><circle cx="18" cy="18" r="16" class="rfg" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - lv.pct)}"/></svg><b>${lv.level}</b></a>`}
     <div class="grow top-title">${route === 'today' ? '' : TITLES[route]}</div>
     <a href="#focus" id="top-pomo" class="pill pomo-pill" hidden></a>
     ${gameOn() ? `<a href="#profile" class="pill coin-pill">🪙 ${state.game.coins}</a>` : ''}
-    <a href="#more" class="icon-btn ${route === 'more' ? 'on' : ''}" aria-label="Все разделы">${icon('grid')}</a></div>`;
+    <a href="#more" class="icon-btn ${route === 'more' ? 'on' : ''}" aria-label="Все разделы">${icon('grid')}</a></div>`);
   updateTopPomo();
 }
 function renderNav() {
   const active = route;
-  document.getElementById('nav').innerHTML = NAV.map(n => n
-    ? `<a href="#${n[0]}" class="tab ${n[0] === active ? 'on' : ''}" aria-label="${n[2]}">${icon(n[1])}<small>${n[2]}</small></a>`
-    : `<button class="fab" data-act="quickOpen" aria-label="Добавить">${icon('plus')}</button>`).join('');
+  const tab = (n, cls = '') => `<a href="#${n[0]}" class="tab ${cls} ${n[0] === active ? 'on' : ''}" ${n[0] === active ? 'aria-current="page"' : ''} aria-label="${n[2]}">${icon(n[1])}<small>${n[2]}</small></a>`;
+  morph(document.getElementById('nav'), NAV.map(n => n ? tab(n) : `<button class="fab" data-act="quickOpen" aria-label="Добавить">${icon('plus')}</button>`).join('')
+    + DESK.filter(n => gameOn() || n[0] !== 'profile').map(n => tab(n, 'desk')).join('')
+    + '<div class="kbd-hint desk"><kbd>N</kbd> добавить · <kbd>Ctrl</kbd>+<kbd>Z</kbd> отменить</div>');
 }
 function updateTopPomo() {
   const el = document.getElementById('top-pomo');
@@ -148,7 +166,21 @@ document.addEventListener('submit', e => {
   if (!f) return;
   e.preventDefault();
   const fn = actions[f.dataset.form];
-  if (fn) handle(fn(Object.fromEntries(new FormData(f)), f));
+  if (!fn) return;
+  handle(fn(Object.fromEntries(new FormData(f)), f));
+  // быстрый ввод: поле очищается и остаётся активным — можно добавлять подряд
+  if (f.classList.contains('quick') && f.isConnected) { f.reset(); f.querySelector('input')?.focus(); }
+});
+// Клавиши на компьютере: N — добавить, Ctrl+Z — отменить, 1–5 — разделы
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.target.closest('input, textarea')) {
+    const b = document.querySelector('#undo button'); if (b) { e.preventDefault(); b.click(); }
+    return;
+  }
+  if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input, textarea, select') || document.getElementById('modal') || document.querySelector('.fs')) return;
+  const k = e.key.toLowerCase();
+  if (k === 'n' || k === 'т') { e.preventDefault(); handle(actions.quickOpen?.({}, null, e)); }
+  else if (k >= '1' && k <= '5') location.hash = '#' + ['today', 'tasks', 'habits', 'finance', 'focus'][+k - 1];
 });
 document.addEventListener('input', e => {
   const el = e.target.closest('[data-input]');
@@ -224,6 +256,22 @@ applyTheme();
 applyFreezes();
 render();
 
+hooks.saveError = () => toast('⚠️ Не удалось сохранить: в браузере закончилось место', 'warn');
+// Просим браузер не удалять данные приложения при нехватке места
+if (state.tasks.length + state.habits.length + state.tx.length > 0) navigator.storage?.persist?.().catch(() => {});
+
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  navigator.serviceWorker.register('sw.js').catch(e => console.warn('SW не зарегистрирован', e));
+  const hadSW = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js').then(reg => {
+    // приложение долго открыто — проверяем обновление при возврате в него
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+  }).catch(e => console.warn('SW не зарегистрирован', e));
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadSW || document.getElementById('update-bar')) return;
+    const el = document.createElement('div');
+    el.id = 'update-bar'; el.className = 'undo';
+    el.innerHTML = '<span class="grow">Вышло обновление приложения</span><button type="button">Обновить</button>';
+    el.querySelector('button').onclick = () => location.reload();
+    document.body.append(el);
+  });
 }

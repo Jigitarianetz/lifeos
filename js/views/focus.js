@@ -41,7 +41,7 @@ export function render() {
   const curNoise = A.currentNoise();
   return `
   <div class="card center">
-    <div class="chips center">${['work', 'short', 'long'].map(p => `<button class="chip ${r.phase === p ? 'on' : ''}" data-act="pomoPhase" data-v="${p}">${P.PH[p]}</button>`).join('')}</div>
+    <div class="seg">${[['work', 'Фокус'], ['short', 'Перерыв'], ['long', 'Долгий']].map(([p, n]) => `<button class="${r.phase === p ? 'on' : ''}" data-act="pomoPhase" data-v="${p}">${n}</button>`).join('')}</div>
     <div class="ring-wrap"><svg viewBox="0 0 240 240" class="ring"><circle cx="120" cy="120" r="110" class="ring-bg"/><circle id="pomo-ring" cx="120" cy="120" r="110" class="ring-fg ${r.phase}" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - rem / tot)}"/></svg>
       <div class="ring-txt"><div id="pomo-time" class="time">${P.fmt(rem)}</div><div class="muted small">🍅 сегодня: ${L.pomosOn(t)}</div></div></div>
     <div class="row center gap">
@@ -65,7 +65,7 @@ export function render() {
 
   <div class="card"><div class="card-h"><h2>📊 Фокус за неделю</h2><span class="muted">${L.focusOn(t)} мин сегодня</span></div>${bars(week, { fmt: v => v + 'м' })}</div>
 
-  <div class="card"><div class="card-h"><h2>⚙️ Настройки помодоро</h2></div>
+  <details class="card more-f"><summary><b>⚙️ Длительность фокуса и перерывов</b></summary>
     <div class="grid4">
       <div class="field"><label class="lbl">Фокус</label><input type="number" min="1" max="180" value="${s.work}" data-change="pomoSet" data-k="work"></div>
       <div class="field"><label class="lbl">Перерыв</label><input type="number" min="1" max="60" value="${s.short}" data-change="pomoSet" data-k="short"></div>
@@ -73,7 +73,7 @@ export function render() {
       <div class="field"><label class="lbl">Каждые</label><input type="number" min="1" max="12" value="${s.every}" data-change="pomoSet" data-k="every"></div>
     </div>
     <label class="switch-row"><input type="checkbox" ${s.autoNext ? 'checked' : ''} data-change="pomoAuto"><span>Автоматически запускать следующую фазу</span></label>
-  </div>`;
+  </details>`;
 }
 
 export function mount() {

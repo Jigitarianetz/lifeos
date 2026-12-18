@@ -22,6 +22,8 @@ export function render() {
     const k = addDays(t, -i), s = L.sleepOn(k), h = s ? L.sleepHours(s) : 0;
     chart.push({ label: k, short: i % 2 === 0 ? k.slice(8) : '', value: Math.round(h * 10) / 10, color: h >= 7 ? 'var(--ok)' : h >= 6 ? 'var(--warn)' : 'var(--bad)' });
   }
+  const night = s => `<div class="item"><div class="grow clickable" data-act="sleepEdit" data-id="${s.id}"><div class="ttl">${fmtDate(L.dateOf(s.wake))}: ${hm(s.bed)} → ${hm(s.wake)}</div><div class="meta">${L.sleepHours(s).toFixed(1)} ч ${s.q ? '· ' + MOODS[s.q - 1] : ''}</div></div><button class="icon-btn" data-act="sleepDel" data-id="${s.id}" aria-label="Удалить запись">${icon('trash')}</button></div>`;
+  const nights = state.sleep.slice().sort((a, b) => b.wake - a.wake);
   return `
   <div class="card center">
     ${sess ? `<div class="big-emoji">😴</div><h2>Ты спишь с ${hm(sess.start)}</h2>
@@ -47,7 +49,8 @@ export function render() {
       <div class="mini"><b>${state.sleep.length}</b><span>записей</span></div>
     </div>
     ${bars(chart, { h: 100, fmt: v => v + 'ч' })}
-    ${state.sleep.slice().sort((a, b) => b.wake - a.wake).slice(0, 10).map(s => `<div class="item"><div class="grow clickable" data-act="sleepEdit" data-id="${s.id}"><div class="ttl">${fmtDate(L.dateOf(s.wake))}: ${hm(s.bed)} → ${hm(s.wake)}</div><div class="meta">${L.sleepHours(s).toFixed(1)} ч ${s.q ? '· ' + MOODS[s.q - 1] : ''}</div></div><button class="icon-btn" data-act="sleepDel" data-id="${s.id}" aria-label="Удалить запись">${icon('trash')}</button></div>`).join('')}
+    ${nights.slice(0, 5).map(night).join('') || '<div class="empty">Записей пока нет</div>'}
+    ${nights.length > 5 ? `<details class="more-f mt-s"><summary>Ещё ${nights.length - 5}</summary>${nights.slice(5, 60).map(night).join('')}</details>` : ''}
   </div>`;
 }
 
