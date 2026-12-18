@@ -45,6 +45,9 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         Notifier.channels(this);
 
+        // В тестовой сборке веб-часть можно осматривать с компьютера
+        if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) WebView.setWebContentsDebuggingEnabled(true);
+
         web = new WebView(this);
         web.setBackgroundColor(Color.parseColor("#07080C"));
         setContentView(web);

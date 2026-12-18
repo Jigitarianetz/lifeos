@@ -1,5 +1,6 @@
 # Builds LifeOS.apk. Tools live in E:\android-tools, nothing is installed system-wide.
 # Usage: powershell -ExecutionPolicy Bypass -File android\build-apk.ps1
+param([switch]$Debug)
 $ErrorActionPreference = 'Stop'
 $tools = 'E:\android-tools'
 $work  = 'E:\lifeos-android'
@@ -41,9 +42,11 @@ if ($m) { $ver = $m.Matches[0].Groups[1].Value }
 $code = [int](Get-Date -Format 'yyMMddHH')
 
 # 4. Build
-& "$tools\gradle\bin\gradle.bat" -p $src assembleRelease --no-daemon -q "-PlifeosKeystore=$ks" "-PlifeosKeystorePass=$pass" "-PlifeosVersionName=$ver" "-PlifeosVersionCode=$code"
+$task = if ($Debug) { 'assembleDebug' } else { 'assembleRelease' }
+& "$tools\gradle\bin\gradle.bat" -p $src $task --no-daemon -q "-PlifeosKeystore=$ks" "-PlifeosKeystorePass=$pass" "-PlifeosVersionName=$ver" "-PlifeosVersionCode=$code"
 if ($LASTEXITCODE -ne 0) { throw "Gradle build failed ($LASTEXITCODE)" }
 
+if ($Debug) { "DEBUG APK: $(Join-Path $src 'app\build\outputs\apk\debug\app-debug.apk')"; return }
 $apk = Join-Path $src 'app\build\outputs\apk\release\app-release.apk'
 $dist = Join-Path $repo 'dist'
 New-Item -ItemType Directory -Force $dist | Out-Null
