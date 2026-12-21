@@ -5,6 +5,7 @@ import { grant, revoke } from '../game.js';
 import * as L from '../logic.js';
 import * as AL from '../alarms.js';
 import { listTracks } from '../audio.js';
+import { nativeTestAlarm } from '../native.js';
 
 const daysText = a => (!a.days?.length ? 'один раз' : a.days.length === 7 ? 'каждый день' : WD_ORDER.filter(d => a.days.includes(d)).map(d => WD[d]).join(', '));
 const hm = ts => { const d = new Date(ts); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
@@ -39,7 +40,7 @@ export function render() {
       <div class="item"><div class="grow clickable" data-act="alarmEdit" data-id="${a.id}"><div class="alarm-time ${a.on ? '' : 'muted'}">${a.time}</div><div class="meta">${esc(a.label || 'Будильник')} · ${daysText(a)}${a.sound && a.sound !== 'melody' ? ' · 🎵' : ''}</div></div>
       <button class="switch ${a.on ? 'on' : ''}" data-act="alarmToggle" data-id="${a.id}" aria-label="Вкл/выкл"><i></i></button></div>`).join('')
     : '<div class="empty">Будильников пока нет</div>'}
-    <div class="meta mt-s">${window.LifeOSNative ? 'Зазвонит, даже если приложение закрыто. Звук — системная мелодия будильника.' : 'Звонит, только пока приложение открыто — включай «Лечь спать».'}</div>
+    <div class="meta mt-s">${window.LifeOSNative ? 'Зазвонит, даже если приложение закрыто.' : 'Звонит, только пока приложение открыто — включай «Лечь спать».'}</div>
   </div>
 
   <div class="card"><div class="card-h"><h2>Сон</h2><button class="btn small ghost" data-act="sleepAdd">＋ Вручную</button></div>
@@ -64,7 +65,7 @@ async function alarmModal(a) {
     body: `<div class="field"><input type="time" name="time" value="${a.time}" class="big-input center" required></div>
       <div class="field"><label class="lbl">Подпись</label><input name="label" value="${esc(a.label)}" placeholder="Подъём, тренировка…"></div>
       <div class="field"><label class="lbl">Дни (ничего не выбрано — один раз)</label>${daysPicker('days', a.days || [])}</div>
-      <div class="field"><label class="lbl">Звук</label><select name="sound"><option value="melody">🎶 Мягкая мелодия (нарастает)</option>${tracks.map(t => `<option value="${t.id}" ${a.sound === t.id ? 'selected' : ''}>🎵 ${esc(t.name)}</option>`).join('')}</select>
+      <div class="field"><label class="lbl">Звук</label><select name="sound"><option value="melody">${window.LifeOSNative ? '🎶 Мелодия телефона' : '🎶 Мягкая мелодия (нарастает)'}</option>${tracks.map(t => `<option value="${t.id}" ${a.sound === t.id ? 'selected' : ''}>🎵 ${esc(t.name)}</option>`).join('')}</select>
       </div>
       ${isNew ? '' : `<div class="row gap"><button type="button" class="btn small ghost" data-act="alarmTest" data-id="${a.id}">▶ Проверить звук</button><button type="button" class="btn danger small" data-act="alarmDelete" data-id="${a.id}">Удалить</button></div>`}`,
     onSubmit: (d, f) => {
@@ -93,7 +94,7 @@ export const actions = {
   alarmTest: ({ id }) => {
     const a = state.alarms.find(x => x.id === id);
     closeModal();
-    if (a) AL.alarmHooks.onRing(a, true);
+    if (a && !nativeTestAlarm(a)) AL.alarmHooks.onRing(a, true);
     return false;
   },
   wakeUp: () => { AL.endSleep(); return false; },

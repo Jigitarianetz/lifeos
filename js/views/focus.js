@@ -121,6 +121,7 @@ export const actions = {
   musDel: async ({ id }) => {
     if (!(await confirmBox('Удалить трек из приложения?', 'Удалить'))) return false;
     await A.delTrack(id);
+    for (const a of state.alarms) if (a.sound === id) a.sound = 'melody';
     await A.loadTracks();
     if (A.player.idx >= A.player.list.length) A.player.idx = -1;
     refreshMusic();

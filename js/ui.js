@@ -1,5 +1,6 @@
 // Общие помощники интерфейса: экранирование, модальные окна, тосты, отмена действий, графики.
-import { state, commit, todayKey, addDays, parseKey, replaceState } from './store.js';
+import { state, commit, todayKey, addDays, parseKey, daysBetween, pull } from './store.js';
+import { revert } from './merge.js';
 import { icon } from './icons.js';
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -25,7 +26,8 @@ export function fmtDate(k) {
   if (k === t) return 'Сегодня';
   if (k === addDays(t, 1)) return 'Завтра';
   if (k === addDays(t, -1)) return 'Вчера';
-  return parseKey(k).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
+  const far = Math.abs(daysBetween(t, k)) > 300;
+  return parseKey(k).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', ...(far ? { year: 'numeric' } : {}) });
 }
 export const fmtLong = k => parseKey(k).toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' });
 
@@ -126,6 +128,7 @@ export function openModal({ title, body, submitText = 'Сохранить', onSu
   form.addEventListener('touchend', e => { if (sy == null) return; const dy = e.changedTouches[0].clientY - sy; sy = null; form.style.transform = ''; if (dy > 90) closeModal(); });
   form.addEventListener('submit', e => {
     e.preventDefault();
+    pull();
     const data = Object.fromEntries(new FormData(form));
     const res = onSubmit?.(data, form);
     if (res !== false) { closeModal(); commit(); }
@@ -149,13 +152,14 @@ export function confirmBox(text, okText = 'Да') {
 }
 
 // ---------- Отмена действий ----------
-// Снимок данных до изменения; после изменения внизу появляется плашка «Отменить».
+// Запоминаем данные до и после действия; «Отменить» возвращает только эту разницу,
+// поэтому записи, сделанные после действия, не пропадают.
 export function snapshot() {
-  const snap = JSON.stringify(state);
-  return msg => undoBar(msg, snap);
+  const before = JSON.stringify(state);
+  return msg => undoBar(msg, before, JSON.stringify(state));
 }
 let undoTimer = null;
-function undoBar(msg, snap) {
+function undoBar(msg, before, after) {
   document.getElementById('undo')?.remove();
   clearTimeout(undoTimer);
   const el = document.createElement('div');
@@ -163,7 +167,8 @@ function undoBar(msg, snap) {
   el.className = 'undo';
   el.innerHTML = `<span class="grow">${esc(msg)}</span><button type="button">${icon('undo')}Отменить</button>`;
   el.querySelector('button').onclick = () => {
-    replaceState(JSON.parse(snap));
+    pull();
+    revert(JSON.parse(before), JSON.parse(after), state);
     el.remove();
     commit();
     toast('Отменено');

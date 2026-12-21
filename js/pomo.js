@@ -1,5 +1,6 @@
 // Движок помодоро. Время считается от отметки окончания, поэтому таймер не сбивается в фоне и после перезагрузки.
-import { state, todayKey, save, commit, pad } from './store.js';
+import { state, todayKey, save, commit, pull, pad } from './store.js';
+import { nativePomoDone, pomoText } from './native.js';
 import { award } from './game.js';
 import { chime } from './audio.js';
 import { notify } from './ui.js';
@@ -38,7 +39,7 @@ function logFocus(min, full) {
 
 export function finish(skipped = false) {
   const r = R();
-  const was = r.phase;
+  const was = r.phase, endAt = r.endAt;
   if (was === 'work') {
     if (skipped) {
       const elapsed = phaseLen('work') - remaining();
@@ -52,8 +53,8 @@ export function finish(skipped = false) {
   } else r.phase = 'work';
   r.remaining = null; r.running = false;
   if (!skipped) {
-    chime();
-    notify(was === 'work' ? 'Помодоро завершён! Время отдохнуть ☕' : 'Перерыв окончен — возвращаемся к делу 🎯');
+    // в Android-приложении сигнал подаёт система; уведомление с тем же номером не звучит дважды
+    if (!nativePomoDone(endAt, pomoText(was))) { chime(); notify(pomoText(was)); }
     if (state.settings.pomo.autoNext) start();
   }
   commit();
@@ -61,5 +62,8 @@ export function finish(skipped = false) {
 
 export function tick() {
   const r = R();
-  if (r.running && Date.now() >= r.endAt) finish(false);
+  if (!r.running || Date.now() < r.endAt) return;
+  // в другой вкладке таймер могли уже завершить — не засчитываем дважды
+  if (pull() && (!state.pomoRun.running || Date.now() < state.pomoRun.endAt)) { commit(); return; }
+  finish(false);
 }

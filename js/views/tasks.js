@@ -9,32 +9,93 @@ const REPEAT = { none: 'Не повторять', day: 'Каждый день', 
 let tab = 'today';
 
 // ---------- Умный ввод: «отчёт завтра в 15 важно» ----------
-const WDAYS = [['вс', 'воскрес'], ['пн', 'понедельн'], ['вт', 'вторн'], ['ср', 'сред'], ['чт', 'четверг'], ['пт', 'пятниц'], ['сб', 'суббот']];
+// Распознаём только однозначные слова: всё, в чём не уверены, остаётся в тексте задачи.
+const WDAYS = [
+  ['вс', 'воскресенье', 'воскресенья', 'воскресенью'],
+  ['пн', 'понедельник', 'понедельника', 'понедельнику'],
+  ['вт', 'вторник', 'вторника', 'вторнику'],
+  ['ср', 'среду'],
+  ['чт', 'четверг', 'четверга', 'четвергу'],
+  ['пт', 'пятница', 'пятницу', 'пятницы', 'пятнице'],
+  ['сб', 'суббота', 'субботу', 'субботы', 'субботе'],
+];
+const MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+const p2 = n => String(n).padStart(2, '0');
+// Дата без года: ближайшая в будущем. Несуществующая (31.02) — null
+function makeDate(d, m, y) {
+  const t = todayKey();
+  const mk = yy => { const k = `${yy}-${p2(m)}-${p2(d)}`, dt = parseKey(k); return dt.getMonth() === m - 1 && dt.getDate() === +d ? k : null; };
+  if (m < 1 || m > 12 || d < 1) return null;
+  if (y) return mk(+y < 100 ? 2000 + +y : +y);
+  const now = +t.slice(0, 4), k = mk(now);
+  return k && k >= t ? k : mk(now + 1);
+}
+
 export function parseTask(text, defDate = todayKey()) {
-  let s = ' ' + text.trim() + ' ';
+  const raw = text.trim().replace(/\s+/g, ' ');
+  let s = ' ' + raw + ' ';
   const t = todayKey();
   let date, time = null, priority = 2;
-  const cut = re => { const m = s.match(re); if (m) s = s.replace(m[0], ' '); return m; };
-  if (cut(/\s(важно|срочно|!+)(?=\s)/i)) priority = 3;
-  if (cut(/\s(послезавтра)(?=\s)/i)) date = addDays(t, 2);
-  else if (cut(/\s(завтра)(?=\s)/i)) date = addDays(t, 1);
-  else if (cut(/\s(сегодня)(?=\s)/i)) date = t;
-  else if (cut(/\s(без даты|когда-нибудь)(?=\s)/i)) date = null;
-  else {
-    let m = cut(/\sчерез\s(\d{1,3})\s(дн[а-я]*|день)(?=\s)/i);
-    if (m) date = addDays(t, +m[1]);
-    else if ((m = cut(/\sчерез неделю(?=\s)/i))) date = addDays(t, 7);
-    else {
-      for (let i = 0; i < 7 && date === undefined; i++) {
-        const re = new RegExp(`\\s(во?\\s)?(${WDAYS[i][0]}|${WDAYS[i][1]}[а-я]*)(?=\\s)`, 'i');
-        if (cut(re)) { let d = (i - parseKey(t).getDay() + 7) % 7; if (d === 0) d = 7; date = addDays(t, d); }
-      }
+  // вырезаем кусок, только если get вернул значение
+  const take = (re, get) => {
+    const m = s.match(re);
+    if (!m) return undefined;
+    const pre = s.slice(0, m.index).trim(), post = s.slice(m.index + m[0].length).trim();
+    const v = get(m, pre, post);
+    if (v === undefined || v === null) return undefined;
+    s = (pre + ' ' + post).trim();
+    s = ' ' + s + ' ';
+    return v;
+  };
+  const hm = (h, m = 0) => (+h < 24 && +m < 60 ? `${p2(h)}:${p2(m)}` : null);
+
+  if (take(/\s(важно|срочно|!+)(?=\s)/i, () => true)) priority = 3;
+
+  time = take(/\s(?:(?:в|к|до|на)\s)?(\d{1,2}):(\d{2})(?=\s)/i, m => hm(m[1], m[2]))
+    ?? take(/\sв\s(\d{1,2})\.(\d{2})(?=\s)/i, m => hm(m[1], m[2])) ?? null;
+
+  const P = '(?:(?:на|к|ко|до)\\s)?';
+  const units = /^(кг|г|гр|л|мл|м|км|см|мм|сом|руб|р|тыс|млн|%|₽|\$)(\s|$)/i;
+  const tries = [
+    () => take(new RegExp(`\\s${P}послезавтра(?=\\s)`, 'i'), () => addDays(t, 2)),
+    () => take(new RegExp(`\\s${P}завтра(?=\\s)`, 'i'), () => addDays(t, 1)),
+    () => take(new RegExp(`\\s${P}сегодня(?=\\s)`, 'i'), () => t),
+    () => take(/\s(без даты|когда-нибудь)(?=\s)/i, () => 'none'),
+    () => take(/\sчерез\s(\d{1,3})\s(день|дня|дней)(?=\s)/i, m => addDays(t, +m[1])),
+    () => take(/\sчерез\s(?:(\d{1,2})\s)?(неделю|недели|недель)(?=\s)/i, m => addDays(t, 7 * +(m[1] || 1))),
+    () => take(new RegExp(`\\s${P}(\\d{1,2})\\s(${MONTHS.join('|')})(?:\\s(20\\d\\d)(?:\\s?г(?:ода|\\.)?)?)?(?=\\s)`, 'i'), m => makeDate(+m[1], MONTHS.indexOf(m[2].toLowerCase()) + 1, m[3])),
+    () => take(new RegExp(`\\s${P}(\\d{1,2})\\.(\\d{2})(?:\\.(20\\d\\d|\\d{2}))?(?=\\s)`, 'i'), (m, pre, post) => (units.test(post) ? null : makeDate(+m[1], +m[2], m[3]))),
+    ...WDAYS.map((w, i) => () => take(new RegExp(`\\s((?:в|во|на|к|ко|до)\\s)?(${w.join('|')}${i === 3 ? '|среды|среде|среда' : ''})(?=\\s)`, 'i'), (m, pre, post) => {
+      if (/(^|\s)кажд[а-яё]+$/i.test(pre)) return null; // «каждую пятницу» — это повтор, а не дата
+      if (/^сред[ыеа]$/i.test(m[2]) && !m[1] && post) return null; // «среда разработки»
+      return addDays(t, ((i - parseKey(t).getDay() + 7) % 7) || 7);
+    })),
+  ];
+  for (const f of tries) { date = f(); if (date) break; }
+  if (date === 'none') date = null;
+
+  // «в 15», «в 7 утра», «в 5 вечера». Просто «в 2 магазинах» временем не считаем
+  if (!time) time = take(/\sв\s(\d{1,2})(?:\s?(ч|час|часа|часов))?(?:\s(утра|дня|вечера|ночи))?(?=\s)/i, (m, pre, post) => {
+    let h = +m[1];
+    const part = (m[3] || '').toLowerCase();
+    if (!m[2] && !part && post) {
+      const next = post.split(' ')[0];
+      const link = /^(с|со|по|у|на|и|к|ко|для|о|об|про|в|во|за|из|от|до|без|под|через)$/i.test(next);
+      if (!link && (pre || /(ах|ях|е|ом|раз|раза)$/i.test(next))) return null;
     }
-  }
-  const tm = cut(/\s(?:в\s)?(\d{1,2})[:.](\d{2})(?=\s)/i) || cut(/\sв\s(\d{1,2})(?:\s?ч(?:ас[а-я]*)?)?(?=\s)/i);
-  if (tm && +tm[1] < 24) time = `${String(tm[1]).padStart(2, '0')}:${tm[2] || '00'}`;
-  const title = s.replace(/\s+/g, ' ').trim();
-  return { title: title ? title[0].toUpperCase() + title.slice(1) : '', date: date === undefined ? defDate : date, time, priority };
+    if (part && h > 12) return hm(h);
+    if (part === 'вечера' && h < 12) h += 12;
+    if (part === 'дня' && h < 7) h += 12;
+    if (part === 'ночи' && h === 12) h = 0;
+    return hm(h);
+  }) ?? null;
+  // «врач 10.30» — время с точкой только в начале или в конце
+  if (!time) time = take(/\s(\d{1,2})\.(\d{2})(?=\s)/, (m, pre, post) => ((pre && post) || units.test(post) || /(^|\s)(за|по|версия|v)$/i.test(pre) ? null : hm(m[1], m[2]))) ?? null;
+
+  const title = s.trim();
+  // распознали всё как дату и названия не осталось — оставляем текст как есть
+  if (!title) return { title: raw ? raw[0].toUpperCase() + raw.slice(1) : '', date: defDate, time: null, priority: 2 };
+  return { title: title[0].toUpperCase() + title.slice(1), date: date === undefined ? defDate : date, time, priority };
 }
 
 export function addTask(text, defDate) {
@@ -120,9 +181,29 @@ export function taskModal(x, preset = {}) {
       askNotif(d.time);
       const data = { title: d.title.trim(), date: d.date || null, time: d.time || null, priority: +d.priority || 2, attr: d.attr, note: d.note, repeat: d.repeat };
       if (isNew) state.tasks.push({ id: uid(), done: false, created: todayKey(), focusMin: 0, ...data });
-      else Object.assign(x, data);
+      else {
+        // дату или повтор поменяли вручную — отсчёт повторов начинается заново
+        if (data.date !== x.date || data.repeat !== x.repeat) { delete x.due; delete x.anchor; }
+        Object.assign(x, data);
+      }
     },
   });
+}
+
+// Следующий повтор считаем от запланированного дня, а не от дня выполнения:
+// понедельничная задача остаётся понедельничной, даже если сделана во вторник.
+function nextRepeat(x) {
+  const t = todayKey(), plan = x.due || x.date || t;
+  if (x.repeat === 'day') return { date: addDays(plan > t ? plan : t, 1) };
+  const anchor = x.repeat === 'month' ? x.anchor || +plan.slice(8) : undefined;
+  let date = plan;
+  do date = x.repeat === 'week' ? addDays(date, 7) : advanceDate(date, 'month', anchor); while (date <= t);
+  return { date, anchor };
+}
+// Перенос на другой день: у повторяющейся задачи запоминаем исходный день
+function moveTo(x, k) {
+  if (x.repeat && x.repeat !== 'none' && x.date && !x.due) x.due = x.date;
+  x.date = k;
 }
 
 function setDone(x, done) {
@@ -133,10 +214,9 @@ function setDone(x, done) {
     x.doneAt = todayKey();
     grant('task:' + x.id, xp, 'Задача: ' + x.title, x.attr || 'disc');
     if (x.repeat && x.repeat !== 'none' && !x.childId) {
-      const base = x.date && x.date > todayKey() ? x.date : todayKey();
-      const next = x.repeat === 'day' ? addDays(base, 1) : x.repeat === 'week' ? addDays(base, 7) : advanceDate(base, 'month');
-      const child = { ...x, id: uid(), done: false, doneAt: null, childId: null, date: next, focusMin: 0 };
-      delete child.spawned;
+      const { date, anchor } = nextRepeat(x);
+      const child = { ...x, id: uid(), done: false, doneAt: null, childId: null, date, anchor, focusMin: 0 };
+      delete child.spawned; delete child.due; delete child.reminded;
       x.childId = child.id;
       state.tasks.push(child);
     }
@@ -156,9 +236,7 @@ export const actions = {
     const def = tab === 'nodate' ? null : tab === 'soon' ? addDays(todayKey(), 1) : todayKey();
     const x = addTask(d.title || '', def);
     if (!x) return false;
-    f.reset();
-    if (x.date !== def) toast(`Добавлено: ${x.date ? fmtDate(x.date) : 'без даты'}${x.time ? ' в ' + x.time : ''}`);
-    setTimeout(() => document.querySelector('form[data-form=quickTask] input')?.focus(), 30);
+    if (x.date !== def || x.time) toast(`Добавлено: ${x.date ? fmtDate(x.date) : 'без даты'}${x.time ? ' в ' + x.time : ''}`);
   },
   taskNew: () => { taskModal(null); return false; },
   taskEdit: ({ id }) => { taskModal(state.tasks.find(x => x.id === id)); return false; },
@@ -171,14 +249,14 @@ export const actions = {
     const x = state.tasks.find(t => t.id === id);
     if (!x) return;
     const u = snapshot();
-    x.date = addDays(todayKey(), 1);
+    moveTo(x, addDays(todayKey(), 1));
     u(`«${x.title}» — на завтра`);
   },
   taskOverdueToday: () => {
     const t = todayKey();
     const u = snapshot();
     let n = 0;
-    for (const x of state.tasks) if (!x.done && x.date && x.date < t) { x.date = t; n++; }
+    for (const x of state.tasks) if (!x.done && x.date && x.date < t) { moveTo(x, t); n++; }
     u(`Перенесено на сегодня: ${n}`);
   },
   taskDelete: ({ id }) => {

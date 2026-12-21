@@ -21,6 +21,7 @@ import androidx.core.app.NotificationCompat;
 
 import org.json.JSONObject;
 
+import java.io.File;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
@@ -44,6 +45,8 @@ public class AlarmService extends Service {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private String id = "";
     private String label = "";
+    private String track = "";
+    private boolean test;
     private boolean oneShot;
     private int snoozes;
 
@@ -65,6 +68,8 @@ public class AlarmService extends Service {
             label = str(in.getStringExtra("label"));
             oneShot = in.getBooleanExtra("oneShot", false);
             snoozes = in.getIntExtra("snoozes", 0);
+            track = str(in.getStringExtra("sound"));
+            test = in.getBooleanExtra("test", false);
             begin();
         } else if (SNOOZE.equals(action)) {
             if (ringing) snooze(); else stopSelf();
@@ -94,6 +99,7 @@ public class AlarmService extends Service {
             wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "lifeos:alarm");
             wake.acquire(AUTO_MS + 30000);
         } catch (Exception ignored) { }
+        releasePlayer();
         sound();
         handler.removeCallbacks(auto);
         handler.postDelayed(auto, AUTO_MS);
@@ -126,15 +132,47 @@ public class AlarmService extends Service {
                 .build();
     }
 
-    private void sound() {
+    private MediaPlayer newPlayer() {
+        MediaPlayer p = new MediaPlayer();
+        p.setAudioAttributes(new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ALARM)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
+        return p;
+    }
+
+    private void releasePlayer() {
+        MediaPlayer p = player;
+        player = null;
+        if (p == null) return;
+        try { p.setOnErrorListener(null); p.stop(); } catch (Exception ignored) { }
+        try { p.release(); } catch (Exception ignored) { }
+    }
+
+    /** Своя песня. Если файла нет или он не играет — false, и звонит мелодия телефона. */
+    private boolean ownTrack() {
+        File f = Tracks.file(this, track);
+        if (f == null || !f.isFile()) return false;
+        try {
+            player = newPlayer();
+            player.setOnErrorListener((p, what, extra) -> { releasePlayer(); if (ringing) systemSound(); return true; });
+            player.setDataSource(f.getAbsolutePath());
+            player.setLooping(true);
+            player.prepare();
+            player.start();
+            return true;
+        } catch (Exception e) {
+            android.util.Log.e("LifeOS", "own track", e);
+            releasePlayer();
+            return false;
+        }
+    }
+
+    private void systemSound() {
         try {
             Uri u = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
             if (u == null) u = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE);
             if (u == null) u = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
-            player = new MediaPlayer();
-            player.setAudioAttributes(new AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_ALARM)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
+            player = newPlayer();
             player.setDataSource(this, u);
             player.setLooping(true);
             player.prepare();
@@ -142,6 +180,10 @@ public class AlarmService extends Service {
         } catch (Exception e) {
             android.util.Log.e("LifeOS", "alarm sound", e);
         }
+    }
+
+    private void sound() {
+        if (!ownTrack()) systemSound();
         try {
             vibrator = (Vibrator) getSystemService(VIBRATOR_SERVICE);
             if (vibrator != null) vibrator.vibrate(VibrationEffect.createWaveform(new long[]{0, 700, 600}, 0));
@@ -150,8 +192,7 @@ public class AlarmService extends Service {
 
     private void quiet() {
         handler.removeCallbacks(auto);
-        try { if (player != null) { player.stop(); player.release(); } } catch (Exception ignored) { }
-        player = null;
+        releasePlayer();
         try { if (vibrator != null) vibrator.cancel(); } catch (Exception ignored) { }
         try { if (wake != null && wake.isHeld()) wake.release(); } catch (Exception ignored) { }
         ringing = false;
@@ -160,8 +201,9 @@ public class AlarmService extends Service {
     }
 
     private void snooze() {
+        if (test) { stop(false); return; }
         try {
-            Store.put(this, "snooze", new JSONObject().put("id", id).put("label", label)
+            Store.put(this, "snooze", new JSONObject().put("id", id).put("label", label).put("sound", track)
                     .put("oneShot", oneShot).put("count", snoozes + 1)
                     .put("at", System.currentTimeMillis() + SNOOZE_MS).toString());
         } catch (Exception ignored) { }
@@ -171,6 +213,7 @@ public class AlarmService extends Service {
     }
 
     private void stop(boolean byUser) {
+        if (test) { quiet(); stopSelf(); return; }
         try {
             Store.addEvent(this, new JSONObject().put("type", "alarmStopped").put("id", id)
                     .put("snoozes", snoozes).put("byUser", byUser).put("at", System.currentTimeMillis()));

@@ -16,6 +16,8 @@ public class AlarmReceiver extends BroadcastReceiver {
         String id = i.getStringExtra("id");
         if ("task".equals(kind)) {
             Notifier.task(c, id, i.getStringExtra("label"), i.getStringExtra("time"));
+        } else if ("pomo".equals(kind)) {
+            Notifier.pomo(c, id, i.getStringExtra("label"));
         } else if (id != null) {
             boolean oneShot = i.getBooleanExtra("oneShot", false);
             if (i.getBooleanExtra("isSnooze", false)) {

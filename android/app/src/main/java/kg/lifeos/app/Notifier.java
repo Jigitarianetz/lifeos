@@ -32,6 +32,27 @@ final class Notifier {
         return PendingIntent.getActivity(c, 2, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
+    /** Конец фокуса или перерыва. Номер зависит от времени окончания: один и тот же конец звучит один раз. */
+    static void pomo(Context c, String endAt, String text) {
+        try {
+            channels(c);
+            NotificationManager nm = c.getSystemService(NotificationManager.class);
+            if (nm == null) return;
+            NotificationCompat.Builder b = new NotificationCompat.Builder(c, CH_TASKS)
+                    .setSmallIcon(R.drawable.ic_stat_alarm)
+                    .setContentTitle(text == null || text.isEmpty() ? "Время вышло" : text)
+                    .setPriority(NotificationCompat.PRIORITY_HIGH)
+                    .setCategory(NotificationCompat.CATEGORY_REMINDER)
+                    .setOnlyAlertOnce(true)
+                    .setTimeoutAfter(30 * 60 * 1000L)
+                    .setAutoCancel(true)
+                    .setContentIntent(open(c));
+            nm.notify(Scheduler.code("n:pomo:" + endAt), b.build());
+        } catch (Exception e) {
+            android.util.Log.e("LifeOS", "pomo notification", e);
+        }
+    }
+
     static void task(Context c, String id, String title, String time) {
         try {
             channels(c);

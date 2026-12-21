@@ -1,5 +1,7 @@
 // Хранилище: всё состояние приложения живёт в localStorage одним JSON.
-const KEY = 'lifeos.v1';
+import { syncInto } from './merge.js';
+
+export const KEY = 'lifeos.v1';
 
 export const hooks = { refresh() {} };
 let saveFailed = false;
@@ -74,19 +76,38 @@ function migrate(s) {
   return s;
 }
 
+let lastRaw = null; // то, что последним прочитали или записали
 function load() {
+  let raw = null;
   try {
-    const raw = localStorage.getItem(KEY);
-    if (raw) return migrate(JSON.parse(raw));
-  } catch (e) { console.error('Не удалось прочитать данные', e); }
+    raw = localStorage.getItem(KEY);
+    if (raw) { const s = migrate(JSON.parse(raw)); lastRaw = raw; return s; }
+  } catch (e) {
+    console.error('Не удалось прочитать данные', e);
+    try { if (raw) localStorage.setItem(KEY + '.broken', raw); } catch { /* нет места */ }
+  }
   return defaults();
 }
 
 export const state = load();
 
 export function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(state)); hooks.afterSave?.(); }
+  try {
+    const s = JSON.stringify(state);
+    if (s !== lastRaw) { localStorage.setItem(KEY, s); lastRaw = s; }
+    hooks.afterSave?.();
+  }
   catch (e) { console.error('Не удалось сохранить', e); if (!saveFailed) { saveFailed = true; hooks.saveError?.(); } }
+}
+// Другая вкладка изменила данные — забираем их, чтобы не затереть своим сохранением
+export function pull() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (!raw || raw === lastRaw) return false;
+    syncInto(state, migrate(JSON.parse(raw)));
+    lastRaw = raw;
+    return true;
+  } catch (e) { console.error('Не удалось обновить данные', e); return false; }
 }
 export function commit() { save(); hooks.refresh(); }
 

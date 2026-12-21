@@ -61,7 +61,8 @@ final class Scheduler {
                     if (at <= 0) continue;
                     int code = code("a:" + id);
                     Intent in = base(c).putExtra("kind", "alarm").putExtra("id", id)
-                            .putExtra("label", a.optString("label")).putExtra("oneShot", oneShot).putExtra("snoozes", 0);
+                            .putExtra("label", a.optString("label")).putExtra("sound", a.optString("sound"))
+                            .putExtra("oneShot", oneShot).putExtra("snoozes", 0);
                     setClock(c, am, code, at, in);
                     set.put(code);
                 }
@@ -73,8 +74,18 @@ final class Scheduler {
                 int code = code("s:" + sn.optString("id"));
                 Intent in = base(c).putExtra("kind", "alarm").putExtra("id", sn.optString("id"))
                         .putExtra("label", sn.optString("label")).putExtra("oneShot", sn.optBoolean("oneShot"))
-                        .putExtra("snoozes", sn.optInt("count")).putExtra("isSnooze", true);
+                        .putExtra("sound", sn.optString("sound")).putExtra("snoozes", sn.optInt("count")).putExtra("isSnooze", true);
                 setClock(c, am, code, sn.optLong("at"), in);
+                set.put(code);
+            }
+
+            // конец фокуса или перерыва
+            JSONObject pomo = data.optJSONObject("pomo");
+            if (pomo != null && pomo.optLong("endAt") > now) {
+                int code = code("pomo");
+                Intent in = base(c).putExtra("kind", "pomo").putExtra("id", String.valueOf(pomo.optLong("endAt")))
+                        .putExtra("label", pomo.optString("text"));
+                exact(c, am, code, pomo.optLong("endAt"), in);
                 set.put(code);
             }
 
@@ -88,12 +99,7 @@ final class Scheduler {
                     int code = code("t:" + t.optString("id"));
                     Intent in = base(c).putExtra("kind", "task").putExtra("id", t.optString("id"))
                             .putExtra("label", t.optString("title")).putExtra("time", t.optString("time"));
-                    PendingIntent pi = fireIntent(c, code, in, PendingIntent.FLAG_UPDATE_CURRENT);
-                    if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) {
-                        am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
-                    } else {
-                        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
-                    }
+                    exact(c, am, code, at, in);
                     set.put(code);
                 }
             }
@@ -102,6 +108,15 @@ final class Scheduler {
             Store.put(c, "done", keepDone.toString());
         } catch (Exception e) {
             android.util.Log.e("LifeOS", "scheduleAll", e);
+        }
+    }
+
+    private static void exact(Context c, AlarmManager am, int code, long at, Intent in) {
+        PendingIntent pi = fireIntent(c, code, in, PendingIntent.FLAG_UPDATE_CURRENT);
+        if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) {
+            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
+        } else {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
         }
     }
 

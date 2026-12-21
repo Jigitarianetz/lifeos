@@ -1,7 +1,7 @@
 import { state, todayKey, addDays, uid, parseKey } from '../store.js';
 import { esc, openModal, closeModal, seg, bar, money, plural, daysPicker, WD, WD_ORDER, toast, num, snapshot, ring } from '../ui.js';
 import { icon } from '../icons.js';
-import { award, grant, revoke, ATTRS, habitXp, gameOn } from '../game.js';
+import { grant, revoke, hasGrant, ATTRS, habitXp, gameOn } from '../game.js';
 import * as L from '../logic.js';
 
 let tab = 'good';
@@ -132,6 +132,16 @@ function habitModal(h) {
   });
 }
 
+// Снимаем «Держусь» вместе со всем, что за него начислили сегодня, включая бонус за рубеж
+function unhold(h, t) {
+  delete h.log[t];
+  revoke(`hold:${h.id}:${t}`, true);
+  for (const m of L.MILESTONES) {
+    const key = `ms:${h.id}:${m}:${t}`;
+    if (hasGrant(key)) { revoke(key, true); delete h.ms?.[m]; }
+  }
+}
+
 export const actions = {
   habitTab: ({ v }) => { tab = v; },
   habitNew: () => { habitModal(null); return false; },
@@ -151,7 +161,7 @@ export const actions = {
     const h = state.habits.find(x => x.id === id);
     const t = todayKey();
     if (!h) return;
-    if (h.log[t]) { delete h.log[t]; revoke(`hold:${h.id}:${t}`, true); return; }
+    if (h.log[t]) { unhold(h, t); return; }
     h.log[t] = true;
     grant(`hold:${h.id}:${t}`, 10, `Держусь без «${h.name}»`, h.attr);
     const d = L.cleanDays(h);
@@ -159,7 +169,7 @@ export const actions = {
     for (const m of L.MILESTONES) {
       if (d >= m && !h.ms[m]) {
         h.ms[m] = true;
-        award(Math.min(300, 20 + m * 3), `${m} ${dayWord(m)} без «${h.name}»! 🏅`, h.attr);
+        grant(`ms:${h.id}:${m}:${t}`, Math.min(300, 20 + m * 3), `${m} ${dayWord(m)} без «${h.name}»! 🏅`, h.attr);
       }
     }
   },
@@ -167,8 +177,8 @@ export const actions = {
     const h = state.habits.find(x => x.id === id);
     if (!h) return false;
     const u = snapshot();
+    unhold(h, todayKey());
     h.slips.push(todayKey());
-    delete h.log[todayKey()];
     h.ms = {};
     u('Срыв записан. Ничего страшного — каждый день новая попытка 🌱');
   },

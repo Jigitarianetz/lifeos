@@ -20,7 +20,7 @@ $www = Join-Path $src 'app\src\main\assets\www'
 if (Test-Path $www) { Remove-Item -Recurse -Force $www }
 New-Item -ItemType Directory -Force $www | Out-Null
 Copy-Item (Join-Path $repo 'index.html'), (Join-Path $repo 'manifest.webmanifest') $www
-foreach ($d in 'css', 'js', 'icons') { Copy-Item -Recurse (Join-Path $repo $d) (Join-Path $www $d) }
+foreach ($d in 'css', 'js', 'icons', 'fonts') { Copy-Item -Recurse (Join-Path $repo $d) (Join-Path $www $d) }
 Set-Content -Path (Join-Path $src 'local.properties') -Value "sdk.dir=E\:\\android-tools\\sdk" -Encoding ascii
 
 # 2. Signing key: created once, kept outside the repository. Updates install over the old version.

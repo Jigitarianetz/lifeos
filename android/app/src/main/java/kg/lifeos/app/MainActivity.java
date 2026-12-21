@@ -168,6 +168,41 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public boolean hasTrack(String id) {
+            File f = Tracks.file(MainActivity.this, id);
+            return f != null && f.isFile();
+        }
+
+        @JavascriptInterface
+        public void keepTracks(String json) { Tracks.keep(MainActivity.this, json); }
+
+        @JavascriptInterface
+        public void trackBegin(String id) { Tracks.begin(MainActivity.this, id); }
+
+        @JavascriptInterface
+        public boolean trackChunk(String id, String b64) { return Tracks.chunk(MainActivity.this, id, b64); }
+
+        @JavascriptInterface
+        public boolean trackEnd(String id, String size) { return Tracks.end(MainActivity.this, id, size); }
+
+        @JavascriptInterface
+        public void pomoDone(String endAt, String text) { Notifier.pomo(MainActivity.this, endAt, text); }
+
+        /** «Проверить звук»: настоящий звонок, но без наград и повторов. */
+        @JavascriptInterface
+        public void testAlarm(final String label, final String sound) {
+            runOnUiThread(() -> {
+                try {
+                    startForegroundService(new Intent(MainActivity.this, AlarmService.class).setAction(AlarmService.START)
+                            .putExtra("id", "test").putExtra("label", label).putExtra("sound", sound).putExtra("test", true));
+                    web.postDelayed(() -> startActivity(new Intent(MainActivity.this, AlarmActivity.class).putExtra("label", label)), 500);
+                } catch (Exception e) {
+                    android.util.Log.e("LifeOS", "testAlarm", e);
+                }
+            });
+        }
+
+        @JavascriptInterface
         public boolean saveFile(String name, String content) {
             try {
                 byte[] bytes = content.getBytes(StandardCharsets.UTF_8);

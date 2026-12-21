@@ -2,6 +2,7 @@ import { state, todayKey, replaceState, resetState, daysBetween, hooks } from '.
 const hooksRefresh = () => hooks.refresh();
 import { esc, toast, confirmBox, fmtDate } from '../ui.js';
 import { icon } from '../icons.js';
+import { APP_VERSION } from '../version.js';
 
 let estimate = '';
 
@@ -51,7 +52,7 @@ export function render() {
   </details>
 
   <div class="card"><div class="card-h"><h2>О приложении</h2></div>
-    <div class="meta" id="about-meta">LifeOS · версия 6 · ${esc(estimate || 'считаю занятое место…')}</div>
+    <div class="meta" id="about-meta">LifeOS · версия ${APP_VERSION} · ${esc(estimate || 'считаю занятое место…')}</div>
     <button class="btn danger small mt" data-act="resetAll">Стереть все данные</button>
   </div>`;
 }
@@ -61,7 +62,7 @@ export function mount() {
     navigator.storage.estimate().then(e => {
       estimate = `занято ${(e.usage / 1048576).toFixed(1)} МБ`;
       const el = document.getElementById('about-meta');
-      if (el) el.textContent = 'LifeOS · версия 6 · ' + estimate;
+      if (el) el.textContent = `LifeOS · версия ${APP_VERSION} · ` + estimate;
     }).catch(() => {});
   }
 }

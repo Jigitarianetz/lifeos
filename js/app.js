@@ -1,4 +1,4 @@
-import { state, save, hooks } from './store.js';
+import { state, save, hooks, pull, KEY } from './store.js';
 import { levelInfo, checkQuests, checkAchievements, applyFreezes, gameOn } from './game.js';
 import { buzz, resetModal, toast, esc } from './ui.js';
 import { morph } from './morph.js';
@@ -160,6 +160,7 @@ document.addEventListener('click', e => {
   const fn = actions[el.dataset.act];
   if (!fn) return console.warn('Нет действия', el.dataset.act);
   e.preventDefault();
+  pull();
   celebrate(el, e);
   handle(fn(el.dataset, el, e));
 }, true);
@@ -169,7 +170,10 @@ document.addEventListener('submit', e => {
   e.preventDefault();
   const fn = actions[f.dataset.form];
   if (!fn) return;
-  handle(fn(Object.fromEntries(new FormData(f)), f));
+  pull();
+  const res = fn(Object.fromEntries(new FormData(f)), f);
+  handle(res);
+  if (res === false) return;
   // быстрый ввод: поле очищается и остаётся активным — можно добавлять подряд
   if (f.classList.contains('quick') && f.isConnected) { f.reset(); f.querySelector('input')?.focus(); }
 });
@@ -187,6 +191,7 @@ document.addEventListener('keydown', e => {
 document.addEventListener('input', e => {
   const el = e.target.closest('[data-input]');
   if (!el) return;
+  pull();
   actions[el.dataset.input]?.(el.dataset, el);
   save();
 });
@@ -240,6 +245,8 @@ document.addEventListener('pointerup', endSwipe);
 document.addEventListener('pointercancel', () => { if (sw) { sw.inner.style.transform = ''; sw.el.classList.remove('dragging', 'armed'); sw = null; } });
 
 window.addEventListener('hashchange', () => { resetModal(); render(); });
+// Приложение открыто в двух вкладках: изменения сразу видны в обеих
+window.addEventListener('storage', e => { if (e.key === KEY && pull()) render(); });
 
 // Тик раз в секунду: помодоро, будильники, часы на экранах
 let lastDay = new Date().getDate();
@@ -253,7 +260,7 @@ setInterval(() => {
   const d = new Date().getDate();
   if (d !== lastDay) { lastDay = d; applyFreezes(); render(); }
 }, 1000);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { P.tick(); AL.tick(); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (pull()) render(); P.tick(); AL.tick(); } });
 
 applyTheme();
 applyFreezes();

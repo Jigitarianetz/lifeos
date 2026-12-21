@@ -38,7 +38,13 @@ export function revoke(key, quiet = false, label = 'Отметка снята') 
   const g = state.game, o = g.once?.[key];
   if (!o) return;
   delete g.once[key];
+  const was = levelInfo().level;
   g.xp = Math.max(0, g.xp - o.xp);
+  // уровень упал — снимаем и монеты за него, иначе их можно получать снова и снова
+  for (let lv = was; lv > levelInfo().level; lv--) {
+    const b = g.once['lvl:' + lv];
+    if (b) { g.coins = Math.max(0, g.coins - b.coins); delete g.once['lvl:' + lv]; }
+  }
   if (o.attr && o.attr in g.attrs) g.attrs[o.attr] = Math.max(0, g.attrs[o.attr] - o.xp);
   g.coins = Math.max(0, g.coins - o.coins);
   g.log = g.log.filter(l => l.k !== key);
@@ -70,7 +76,8 @@ export function award(xp, reason, attr, key) {
   if (xp > 0 && gameOn()) xpToast(xp, reason);
   const after = levelInfo().level;
   if (after > before) {
-    g.coins += after * 10;
+    g.once ||= {};
+    if (!g.once['lvl:' + after]) { g.once['lvl:' + after] = { xp: 0, coins: after * 10 }; g.coins += after * 10; }
     if (gameOn()) toast(`🎉 Уровень ${after}: «${levelInfo().title}»! +${after * 10} 🪙`, 'level');
   }
 }
@@ -164,7 +171,7 @@ export const ACH = [
   { id: 'quests100', e: '🧭', n: 'Первопроходец', d: 'Выполни 100 квестов', t: () => (state.game.questsDone || 0) >= 100 },
   { id: 'lvl5', e: '⭐', n: 'Пятый уровень', d: 'Достигни 5 уровня', t: () => levelInfo().level >= 5 },
   { id: 'lvl10', e: '🌟', n: 'Десятый уровень', d: 'Достигни 10 уровня', t: () => levelInfo().level >= 10 },
-  { id: 'week1', e: '🔍', n: 'Взгляд назад', d: 'Проведи обзор недели', t: () => Object.keys(state.weekly).length >= 1 },
+  { id: 'week1', e: '🔍', n: 'Взгляд назад', d: 'Проведи обзор недели', t: () => Object.values(state.weekly).some(w => w.saved) },
   { id: 'backup', e: '💾', n: 'Предусмотрительный', d: 'Сделай резервную копию', t: () => !!state.settings.lastBackup },
   { id: 'reward', e: '🎁', n: 'Заслужил', d: 'Купи первую награду', t: () => state.game.purchases.length > 0 },
 ];

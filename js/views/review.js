@@ -70,16 +70,18 @@ export function render() {
   ${top.length ? `<div class="card"><div class="card-h"><h2>Куда ушли деньги</h2></div>${top.map(([id, v]) => { const c = L.catById(id); return `<div class="item col"><div class="row"><span>${c.emoji} ${esc(c.name)}</span><span class="grow"></span><b>${money(v)}</b></div>${bar(v / s.exp)}</div>`; }).join('')}</div>` : ''}
   ${events.length ? `<div class="card"><div class="card-h"><h2>События недели</h2></div>${events.slice(0, 30).map(e => `<div class="item"><span class="muted small">${fmtDate(e.k)}</span><div class="grow">${esc(e.text)}</div></div>`).join('')}</div>` : ''}
   <form class="card" data-form="weekSave" data-a="${s.a}">
-    <div class="card-h"><h2>Рефлексия недели</h2>${w.saved ? '<span class="ok small">сохранено</span>' : '<span class="xp">+30 XP</span>'}</div>
-    <div class="field"><label class="lbl">Что получилось лучше всего?</label><textarea name="good" rows="2">${esc(w.good || '')}</textarea></div>
-    <div class="field"><label class="lbl">Что мешало и что улучшить?</label><textarea name="improve" rows="2">${esc(w.improve || '')}</textarea></div>
-    <div class="field"><label class="lbl">Главный фокус на следующую неделю</label><textarea name="focus" rows="2">${esc(w.focus || '')}</textarea></div>
+    <div class="card-h"><h2>Рефлексия недели</h2>${w.saved ? '<span class="ok small">сохранено</span>' : w.good || w.improve || w.focus ? '<span class="muted small">черновик сохранён</span>' : '<span class="xp">+30 XP</span>'}</div>
+    <div class="field"><label class="lbl">Что получилось лучше всего?</label><textarea name="good" rows="2" data-input="weekField" data-a="${s.a}" data-f="good">${esc(w.good || '')}</textarea></div>
+    <div class="field"><label class="lbl">Что мешало и что улучшить?</label><textarea name="improve" rows="2" data-input="weekField" data-a="${s.a}" data-f="improve">${esc(w.improve || '')}</textarea></div>
+    <div class="field"><label class="lbl">Главный фокус на следующую неделю</label><textarea name="focus" rows="2" data-input="weekField" data-a="${s.a}" data-f="focus">${esc(w.focus || '')}</textarea></div>
     <button class="btn primary block">Сохранить обзор</button>
   </form>
   ${p.a && state.weekly[p.a]?.focus ? `<div class="card"><div class="card-h"><h2>Фокус, который ты ставил на эту неделю</h2></div><p>${esc(state.weekly[p.a].focus)}</p></div>` : ''}`;
 }
 
 export const actions = {
+  // текст сохраняется по мере ввода — можно уйти с экрана и вернуться
+  weekField: ({ a, f }, el) => { (state.weekly[a] ||= {})[f] = el.value; },
   revWeek: ({ v }) => { off = Math.max(0, off + +v); },
   weekSave: (d, f) => {
     const a = f.dataset.a;
