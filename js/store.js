@@ -64,6 +64,7 @@ function defaults() {
       purchases: [],
     },
     weekly: {},
+    reminded: { date: null, keys: [] },
   };
 }
 

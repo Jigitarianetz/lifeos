@@ -1,5 +1,5 @@
 import { state, todayKey, addDays, uid, parseKey } from '../store.js';
-import { esc, openModal, closeModal, seg, bar, money, plural, daysPicker, WD, WD_ORDER, toast, num, snapshot, ring } from '../ui.js';
+import { esc, openModal, closeModal, seg, bar, money, plural, daysPicker, WD, WD_ORDER, toast, num, snapshot, ring, timePick, bindDatePick, askNotify } from '../ui.js';
 import { icon } from '../icons.js';
 import { grant, revoke, hasGrant, ATTRS, habitXp, gameOn } from '../game.js';
 import * as L from '../logic.js';
@@ -7,6 +7,8 @@ import * as L from '../logic.js';
 let tab = 'good';
 const dayWord = n => plural(n, ['день', 'дня', 'дней']);
 const daysText = h => (!h.days?.length || h.days.length === 7 ? 'каждый день' : WD_ORDER.filter(d => h.days.includes(d)).map(d => WD[d]).join(', '));
+
+const bell = h => (h.remind ? ` · ${icon('bell')} ${h.remind}` : '');
 
 // Плитка привычки для экрана «Сегодня»
 export function habitTile(h) {
@@ -49,7 +51,7 @@ function goodCard(h) {
   const t = todayKey(), done = !!h.log[t];
   return `<div class="card">
     <div class="row"><button class="check big ${done ? 'on' : ''}" data-act="habitToggle" data-id="${h.id}" data-k="${t}">${icon('check')}</button>
-      <div class="grow clickable" data-act="habitEdit" data-id="${h.id}"><div class="ttl">${esc(h.emoji || '✨')} ${esc(h.name)}</div><div class="meta">${daysText(h)} · ${ATTRS[h.attr]?.e || ''} ${ATTRS[h.attr]?.n || ''}</div></div>
+      <div class="grow clickable" data-act="habitEdit" data-id="${h.id}"><div class="ttl">${esc(h.emoji || '✨')} ${esc(h.name)}</div><div class="meta">${daysText(h)}${bell(h)} · ${ATTRS[h.attr]?.e || ''} ${ATTRS[h.attr]?.n || ''}</div></div>
       <div class="streak">🔥<b>${cur}</b></div></div>
     ${heat(h)}
     <div class="row meta mt-s"><span>Рекорд: ${best} ${dayWord(best)}</span><span class="grow"></span><span>30 дней: ${Math.round(L.completion(h) * 100)}%</span></div>
@@ -62,7 +64,7 @@ function badCard(h) {
   const t = todayKey(), ok = !!h.log[t];
   const saved = L.savedMoney(h);
   return `<div class="card bad-card">
-    <div class="row"><div class="grow clickable" data-act="habitEdit" data-id="${h.id}"><div class="ttl">${esc(h.emoji || '🚫')} Без «${esc(h.name)}»</div><div class="meta">с ${parseKey(L.lastSlip(h) || h.created).toLocaleDateString('ru-RU')}</div></div></div>
+    <div class="row"><div class="grow clickable" data-act="habitEdit" data-id="${h.id}"><div class="ttl">${esc(h.emoji || '🚫')} Без «${esc(h.name)}»</div><div class="meta">с ${parseKey(L.lastSlip(h) || h.created).toLocaleDateString('ru-RU')}${bell(h)}</div></div></div>
     <div class="clean-num">${d}<small> ${dayWord(d)}</small></div>
     <div class="meta">До цели «${nm} ${dayWord(nm)}» осталось ${nm - d}</div>
     ${bar((d - prevM) / (nm - prevM), 'var(--acc2)')}
@@ -109,15 +111,18 @@ function habitModal(h) {
           <div class="field"><label class="lbl">Сколько тратил в день, ${esc(state.settings.currency)}</label><input name="cost" inputmode="decimal" value="${h.cost || ''}" placeholder="например 150"></div>
         </div>
       </div>
+      <div class="field"><label class="lbl">Напомнить, если не отмечено</label>${timePick('remind', h.remind)}</div>
       ${isNew ? '' : `<button type="button" class="btn danger small" data-act="habitDelete" data-id="${h.id}">${icon('trash')} Удалить привычку</button>`}`,
     onOpen: f => {
+      bindDatePick(f);
       const sync = () => { const v = f.type.value; f.querySelector('.only-good').hidden = v !== 'good'; f.querySelector('.only-bad').hidden = v !== 'bad'; };
       f.type.addEventListener('change', sync); sync();
     },
     onSubmit: (d, f) => {
       if (!d.name.trim()) return false;
       const type = isNew ? d.type : h.type;
-      const data = { name: d.name.trim(), emoji: d.emoji || '✨', attr: d.attr };
+      const data = { name: d.name.trim(), emoji: d.emoji || '✨', attr: d.attr, remind: d.remind || null };
+      if (data.remind) askNotify();
       if (type === 'good') data.days = new FormData(f).getAll('days').map(Number);
       else {
         data.cost = num(d.cost); data.created = d.created || todayKey();

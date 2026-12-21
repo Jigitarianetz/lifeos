@@ -8,6 +8,8 @@ import * as P from './pomo.js';
 import * as AL from './alarms.js';
 import * as overlays from './overlays.js';
 import * as sheet from './sheet.js';
+import { remindTick } from './reminders.js';
+import * as search from './views/search.js';
 import * as today from './views/today.js';
 import * as tasks from './views/tasks.js';
 import * as habits from './views/habits.js';
@@ -20,16 +22,17 @@ import * as review from './views/review.js';
 import * as profile from './views/profile.js';
 import * as settings from './views/settings.js';
 
-const ROUTES = { today, tasks, habits, finance, focus, more, journal, sleep, review, profile, settings };
-const TITLES = { today: 'Сегодня', tasks: 'Задачи', habits: 'Привычки', finance: 'Деньги', focus: 'Фокус', more: 'Разделы', journal: 'Дневник', sleep: 'Сон и будильник', review: 'Обзор недели', profile: 'Профиль', settings: 'Настройки' };
+const ROUTES = { today, tasks, habits, finance, focus, more, journal, sleep, review, profile, settings, search };
+const TITLES = { search: 'Поиск', today: 'Сегодня', tasks: 'Задачи', habits: 'Привычки', finance: 'Деньги', focus: 'Фокус', more: 'Разделы', journal: 'Дневник', sleep: 'Сон и будильник', review: 'Обзор недели', profile: 'Профиль', settings: 'Настройки' };
 const NAV = [['today', 'home', 'Сегодня'], ['tasks', 'tasks', 'Задачи'], null, ['finance', 'wallet', 'Деньги'], ['focus', 'timer', 'Фокус']];
 const IN_MORE = ['habits', 'journal', 'sleep', 'review', 'profile', 'settings'];
 // На компьютере все разделы видны сразу в боковом меню
-const DESK = [['habits', 'habits', 'Привычки'], ['journal', 'book', 'Дневник'], ['sleep', 'moon', 'Сон'], ['review', 'mirror', 'Обзор недели'], ['profile', 'trophy', 'Профиль'], ['settings', 'settings', 'Настройки']];
+const DESK = [['search', 'search', 'Поиск'], ['habits', 'habits', 'Привычки'], ['journal', 'book', 'Дневник'], ['sleep', 'moon', 'Сон'], ['review', 'mirror', 'Обзор недели'], ['profile', 'trophy', 'Профиль'], ['settings', 'settings', 'Настройки']];
 
 const actions = Object.assign({}, ...Object.values(ROUTES).map(v => v.actions || {}), overlays.actions, sheet.actions);
 actions.txNew = finance.actions.txNew;
 actions.wakeUp = sleep.actions.wakeUp;
+actions.goBack = () => { if (lastHash) history.back(); else location.hash = '#today'; return false; };
 actions.toggleGame = () => { state.settings.game = !gameOn(); };
 actions.toggleTheme = () => {
   const order = ['auto', 'dark', 'light'];
@@ -39,6 +42,7 @@ actions.toggleTheme = () => {
 
 let route = 'today';
 let lastRoute = null;
+let lastHash = false; // был ли переход внутри приложения: иначе «Назад» увёл бы с сайта
 
 // ---------- Тема ----------
 const darkMq = matchMedia('(prefers-color-scheme: dark)');
@@ -91,11 +95,12 @@ function renderTop() {
   const sub = IN_MORE.includes(route);
   const C = 2 * Math.PI * 16;
   morph(document.getElementById('topbar'), `<div class="top-in">
-    ${sub ? `<a href="#more" class="icon-btn" aria-label="Назад">${icon('back')}</a>`
+    ${route === 'search' ? `<button class="icon-btn" data-act="goBack" aria-label="Назад">${icon('back')}</button>` : sub ? `<a href="#more" class="icon-btn" aria-label="Назад">${icon('back')}</a>`
       : !gameOn() ? '<span class="lvl-gap"></span>' : `<a href="#profile" class="lvl" aria-label="Уровень ${lv.level}"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="16" class="rbg"/><circle cx="18" cy="18" r="16" class="rfg" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - lv.pct)}"/></svg><b>${lv.level}</b></a>`}
     <div class="grow top-title">${route === 'today' ? '' : TITLES[route]}</div>
     <a href="#focus" id="top-pomo" class="pill pomo-pill" hidden></a>
-    ${gameOn() ? `<a href="#profile" class="pill coin-pill">🪙 ${state.game.coins}</a>` : ''}
+    ${gameOn() && ['today', 'more', 'profile'].includes(route) ? `<a href="#profile" class="pill coin-pill">🪙 ${state.game.coins}</a>` : ''}
+    ${route === 'search' ? '' : `<a href="#search" class="icon-btn" aria-label="Поиск">${icon('search')}</a>`}
     <a href="#more" class="icon-btn ${route === 'more' ? 'on' : ''}" aria-label="Все разделы">${icon('grid')}</a></div>`);
   updateTopPomo();
 }
@@ -104,7 +109,7 @@ function renderNav() {
   const tab = (n, cls = '') => `<a href="#${n[0]}" class="tab ${cls} ${n[0] === active ? 'on' : ''}" ${n[0] === active ? 'aria-current="page"' : ''} aria-label="${n[2]}">${icon(n[1])}<small>${n[2]}</small></a>`;
   morph(document.getElementById('nav'), NAV.map(n => n ? tab(n) : `<button class="fab" data-act="quickOpen" aria-label="Добавить">${icon('plus')}</button>`).join('')
     + DESK.filter(n => gameOn() || n[0] !== 'profile').map(n => tab(n, 'desk')).join('')
-    + '<div class="kbd-hint desk"><kbd>N</kbd> добавить · <kbd>Ctrl</kbd>+<kbd>Z</kbd> отменить</div>');
+    + '<div class="kbd-hint desk"><kbd>N</kbd> добавить · <kbd>/</kbd> поиск · <kbd>Ctrl</kbd>+<kbd>Z</kbd> отменить</div>');
 }
 function updateTopPomo() {
   const el = document.getElementById('top-pomo');
@@ -179,13 +184,15 @@ document.addEventListener('submit', e => {
 });
 // Клавиши на компьютере: N — добавить, Ctrl+Z — отменить, 1–5 — разделы
 document.addEventListener('keydown', e => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[role=button][data-act]')) { e.preventDefault(); e.target.click(); return; }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.target.closest('input, textarea')) {
     const b = document.querySelector('#undo button'); if (b) { e.preventDefault(); b.click(); }
     return;
   }
   if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input, textarea, select') || document.getElementById('modal') || document.querySelector('.fs')) return;
   const k = e.key.toLowerCase();
-  if (k === 'n' || k === 'т') { e.preventDefault(); handle(actions.quickOpen?.({}, null, e)); }
+  if (e.code === 'Slash') { e.preventDefault(); location.hash = '#search'; }
+  else if (k === 'n' || k === 'т') { e.preventDefault(); handle(actions.quickOpen?.({}, null, e)); }
   else if (k >= '1' && k <= '5') location.hash = '#' + ['today', 'tasks', 'habits', 'finance', 'focus'][+k - 1];
 });
 document.addEventListener('input', e => {
@@ -244,7 +251,7 @@ function endSwipe() {
 document.addEventListener('pointerup', endSwipe);
 document.addEventListener('pointercancel', () => { if (sw) { sw.inner.style.transform = ''; sw.el.classList.remove('dragging', 'armed'); sw = null; } });
 
-window.addEventListener('hashchange', () => { resetModal(); render(); });
+window.addEventListener('hashchange', () => { lastHash = true; resetModal(); render(); });
 // Приложение открыто в двух вкладках: изменения сразу видны в обеих
 window.addEventListener('storage', e => { if (e.key === KEY && pull()) render(); });
 
@@ -253,7 +260,7 @@ let lastDay = new Date().getDate();
 setInterval(() => {
   P.tick();
   AL.tick();
-  AL.remindTasks();
+  remindTick();
   overlays.tick();
   if (route === 'focus') focus.updateTimer();
   updateTopPomo();

@@ -73,6 +73,7 @@ export function setMoodVal(k, field, next) {
 }
 
 export const actions = {
+  jOpen: ({ k }) => { cur = k >= todayKey() ? null : k; location.hash = '#journal'; return false; },
   jDay: ({ v }) => { const t = todayKey(); cur = addDays(cur || t, +v); if (cur >= t) cur = null; },
   // повторное нажатие на тот же смайлик снимает отметку
   setMood: ({ v, k }) => setMoodVal(k, 'mood', d => (d.mood === +v ? 0 : +v)),

@@ -1,4 +1,4 @@
-import { state, todayKey, addDays, parseKey } from '../store.js';
+import { state, todayKey, addDays, parseKey, daysBetween } from '../store.js';
 import { esc, money, bars, MOODS, fmtDate, bar } from '../ui.js';
 import { grant } from '../game.js';
 import * as L from '../logic.js';
@@ -82,6 +82,7 @@ export function render() {
 export const actions = {
   // текст сохраняется по мере ввода — можно уйти с экрана и вернуться
   weekField: ({ a, f }, el) => { (state.weekly[a] ||= {})[f] = el.value; },
+  revOpen: ({ k }) => { off = Math.max(0, Math.round(daysBetween(k, weekStart(0)) / 7)); location.hash = '#review'; return false; },
   revWeek: ({ v }) => { off = Math.max(0, off + +v); },
   weekSave: (d, f) => {
     const a = f.dataset.a;

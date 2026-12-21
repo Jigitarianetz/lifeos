@@ -18,7 +18,7 @@ final class Notifier {
     static void channels(Context c) {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         if (nm == null) return;
-        NotificationChannel t = new NotificationChannel(CH_TASKS, "Напоминания о задачах", NotificationManager.IMPORTANCE_HIGH);
+        NotificationChannel t = new NotificationChannel(CH_TASKS, "Напоминания", NotificationManager.IMPORTANCE_HIGH);
         nm.createNotificationChannel(t);
         NotificationChannel a = new NotificationChannel(CH_ALARM, "Будильник", NotificationManager.IMPORTANCE_HIGH);
         a.setSound(null, null);
@@ -53,15 +53,15 @@ final class Notifier {
         }
     }
 
-    static void task(Context c, String id, String title, String time) {
+    static void note(Context c, String id, String title, String text) {
         try {
             channels(c);
             NotificationManager nm = c.getSystemService(NotificationManager.class);
             if (nm == null) return;
             NotificationCompat.Builder b = new NotificationCompat.Builder(c, CH_TASKS)
                     .setSmallIcon(R.drawable.ic_stat_alarm)
-                    .setContentTitle("Пора: " + (title == null || title.isEmpty() ? "задача" : title))
-                    .setContentText(time == null ? "" : time)
+                    .setContentTitle(title == null || title.isEmpty() ? "Напоминание" : title)
+                    .setContentText(text == null ? "" : text)
                     .setPriority(NotificationCompat.PRIORITY_HIGH)
                     .setCategory(NotificationCompat.CATEGORY_REMINDER)
                     .setAutoCancel(true)

@@ -1,5 +1,5 @@
 import { state, todayKey, addDays, uid, commit, parseKey } from '../store.js';
-import { esc, openModal, closeModal, seg, fmtDate, snapshot, datePick, bindDatePick, toast } from '../ui.js';
+import { esc, openModal, closeModal, seg, fmtDate, snapshot, datePick, bindDatePick, toast, askNotify } from '../ui.js';
 import { grant, revoke, ATTRS, gameOn } from '../game.js';
 import { advanceDate, taskSort } from '../logic.js';
 import { icon } from '../icons.js';
@@ -102,7 +102,7 @@ export function addTask(text, defDate) {
   const p = parseTask(text, defDate);
   if (!p.title) return null;
   const x = { id: uid(), title: p.title, date: p.date, time: p.time, priority: p.priority, attr: 'disc', done: false, created: todayKey(), focusMin: 0, repeat: 'none' };
-  askNotif(p.time);
+  if (p.time) askNotify();
   state.tasks.push(x);
   return x;
 }
@@ -152,11 +152,6 @@ export function render() {
   <button class="btn block ghost" data-act="taskNew">${icon('edit')} Подробная задача</button>`;
 }
 
-// Задача со временем — спрашиваем разрешение на напоминания в самый подходящий момент
-function askNotif(time) {
-  if (time && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
-}
-
 export function taskModal(x, preset = {}) {
   const isNew = !x;
   x ||= { title: '', date: tab === 'nodate' ? '' : tab === 'soon' ? addDays(todayKey(), 1) : todayKey(), priority: 2, attr: 'disc', note: '', repeat: 'none', time: '', ...preset };
@@ -178,7 +173,7 @@ export function taskModal(x, preset = {}) {
     onOpen: bindDatePick,
     onSubmit: d => {
       if (!d.title.trim()) { toast('Напиши, что сделать'); return false; }
-      askNotif(d.time);
+      if (d.time) askNotify();
       const data = { title: d.title.trim(), date: d.date || null, time: d.time || null, priority: +d.priority || 2, attr: d.attr, note: d.note, repeat: d.repeat };
       if (isNew) state.tasks.push({ id: uid(), done: false, created: todayKey(), focusMin: 0, ...data });
       else {

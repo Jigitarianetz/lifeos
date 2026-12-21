@@ -1,26 +1,12 @@
 // Будильники и запись сна.
 import { state, todayKey, timeHM, addDays, save, commit, uid } from './store.js';
-import { startAlarm, stopAlarm, chime } from './audio.js';
-import { notify, openModal, MOODS, toast } from './ui.js';
+import { startAlarm, stopAlarm } from './audio.js';
+import { notify, openModal, MOODS } from './ui.js';
 import { award, grant } from './game.js';
 import * as L from './logic.js';
 
 export const alarmHooks = { onRing() {}, onStop() {} };
 export let ringing = null;
-
-// Задача со временем: в нужную минуту — уведомление, сигнал и строка на экране
-export function remindTasks() {
-  if (window.LifeOSNative) return; // в Android-приложении напоминает система
-  const hm = timeHM(new Date()), tk = todayKey();
-  let hit = false;
-  for (const x of state.tasks) {
-    if (x.done || x.date !== tk || x.time !== hm || x.reminded === tk + hm) continue;
-    x.reminded = tk + hm; hit = true;
-    notify(`🔔 ${x.title} — ${x.time}`);
-    toast(`Пора: ${x.title}`, 'warn');
-  }
-  if (hit) { try { chime(); } catch { /* звук недоступен */ } save(); }
-}
 
 // Android: будильник выключили на системном экране — начисляем опыт и закрываем запись сна
 export function nativeStopped(e) {

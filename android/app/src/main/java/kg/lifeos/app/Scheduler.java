@@ -89,7 +89,22 @@ final class Scheduler {
                 set.put(code);
             }
 
-            // напоминания о задачах
+            // напоминания: задачи, привычки, платежи
+            JSONArray rem = data.optJSONArray("reminders");
+            if (rem != null) {
+                for (int i = 0; i < rem.length(); i++) {
+                    JSONObject r = rem.getJSONObject(i);
+                    long at = at(r.optString("date"), r.optString("time"));
+                    if (at <= now) continue;
+                    int code = code("r:" + r.optString("id"));
+                    Intent in = base(c).putExtra("kind", "note").putExtra("id", r.optString("id"))
+                            .putExtra("label", r.optString("title")).putExtra("text", r.optString("text"));
+                    exact(c, am, code, at, in);
+                    set.put(code);
+                }
+            }
+
+            // данные прошлой версии: до первого открытия после обновления
             JSONArray tasks = data.optJSONArray("tasks");
             if (tasks != null) {
                 for (int i = 0; i < tasks.length(); i++) {

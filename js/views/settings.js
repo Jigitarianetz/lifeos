@@ -1,6 +1,7 @@
 import { state, todayKey, replaceState, resetState, daysBetween, hooks } from '../store.js';
 const hooksRefresh = () => hooks.refresh();
-import { esc, toast, confirmBox, fmtDate } from '../ui.js';
+import { esc, toast, confirmBox, fmtDate, askNotify } from '../ui.js';
+import { SUB_TIME } from '../reminders.js';
 import { icon } from '../icons.js';
 import { APP_VERSION } from '../version.js';
 
@@ -38,8 +39,10 @@ export function render() {
     <details class="more-f"><summary>Как перенести на другое устройство</summary><div class="small">Как перенести данные на другое устройство (например, с телефона на компьютер): скачай копию на одном → открой приложение на другом → «Восстановить из файла». Музыка в копию не входит — её нужно добавить заново.</div></details>
   </div>
 
-  <div class="card"><div class="card-h"><h2>Уведомления</h2></div>
-    ${notif === 'granted' ? '<div class="ok">✓ Разрешены</div>' : notif === 'denied' ? '<div class="bad">Запрещены — включи в настройках сайта в браузере</div>' : notif === 'native-off' ? '<button class="btn" data-act="askNotifNative">Разрешить уведомления</button><div class="meta mt-s">Если кнопка не сработала — включи уведомления LifeOS в настройках телефона.</div>' : notif === 'unsupported' ? '<div class="muted">Этот браузер не поддерживает уведомления</div>' : '<button class="btn" data-act="askNotif">Разрешить уведомления</button>'}
+  <div class="card" id="notif"><div class="card-h"><h2>Напоминания</h2></div>
+    <div class="row set-row"><div class="grow"><div class="ttl">Об оплате подписок</div><div class="meta">за 3 дня и в день оплаты</div></div>${s.subRemind === false ? '' : `<input type="time" value="${s.subTime || SUB_TIME}" data-change="setSubTime" aria-label="Время напоминания">`}<button class="switch ${s.subRemind === false ? '' : 'on'}" data-act="toggleSubRemind" aria-label="Напоминать об оплате"><i></i></button></div>
+    <div class="meta mb">О привычке — время ставится в самой привычке. О задаче — если у неё есть время.${native ? '' : ' На сайте напоминания приходят, пока он открыт.'}</div>
+    ${notif === 'granted' ? '<div class="ok">✓ Уведомления разрешены</div>' : notif === 'denied' ? '<div class="bad">Уведомления запрещены — включи в настройках сайта в браузере</div>' : notif === 'native-off' ? '<button class="btn" data-act="askNotifNative">Разрешить уведомления</button><div class="meta mt-s">Если кнопка не сработала — включи уведомления LifeOS в настройках телефона.</div>' : notif === 'unsupported' ? '<div class="muted">Этот браузер не поддерживает уведомления</div>' : '<button class="btn" data-act="askNotif">Разрешить уведомления</button>'}
   </div>
 
   <details class="card more-f web-only"><summary><b>Как установить на телефон</b></summary>
@@ -104,6 +107,8 @@ export const actions = {
       toast('Данные восстановлены ✅');
     } catch (e) { toast('Ошибка: ' + e.message, 'warn'); return false; }
   },
+  setSubTime: (ds, el) => { state.settings.subTime = el.value || SUB_TIME; },
+  toggleSubRemind: () => { state.settings.subRemind = state.settings.subRemind === false; if (state.settings.subRemind) askNotify(); },
   askNotifNative: () => { try { window.LifeOSNative.askNotify(); } catch { /* */ } setTimeout(() => hooksRefresh(), 1500); return false; },
   askNotif: async () => {
     try { await Notification.requestPermission(); } catch { /* */ }

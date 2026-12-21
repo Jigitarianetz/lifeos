@@ -1,5 +1,5 @@
 import { state, todayKey, monthKey, uid, parseKey, daysBetween } from '../store.js';
-import { esc, openModal, closeModal, seg, bar, money, moneyHtml, bars, fmtDate, num, toast, snapshot, datePick, bindDatePick } from '../ui.js';
+import { esc, openModal, closeModal, seg, bar, money, moneyHtml, bars, fmtDate, num, toast, snapshot, datePick, bindDatePick, askNotify } from '../ui.js';
 import { icon } from '../icons.js';
 import { grant, revoke } from '../game.js';
 import * as L from '../logic.js';
@@ -84,7 +84,7 @@ function subs() {
       const when = dd < 0 ? `<span class="bad">просрочено ${-dd} дн.</span>` : dd === 0 ? '<span class="warn">сегодня</span>' : dd <= 3 ? `<span class="warn">через ${dd} дн.</span>` : fmtDate(x.next);
       return `<div class="item"><div class="grow clickable" data-act="subEdit" data-id="${x.id}"><div class="ttl">${esc(x.name)}</div><div class="meta">${money(x.amount)} ${per[x.period]} · ${when}</div></div>
         <button class="btn small ${dd <= 0 ? 'primary' : 'ghost'}" data-act="subPay" data-id="${x.id}">Оплачено</button></div>`;
-    }).join('')}</div>` : '<div class="card empty">Добавь подписки (музыка, облако, телефон, аренда) — приложение напомнит за 3 дня до оплаты.</div>'}
+    }).join('')}</div>` : '<div class="card empty">Добавь подписки (музыка, облако, телефон, аренда) — приложение напомнит за 3 дня и в день оплаты.</div>'}
     <button class="btn block ghost" data-act="subNew">＋ Подписка / платёж</button>`;
 }
 
@@ -189,6 +189,7 @@ function subModal(s) {
       if (!d.name.trim() || num(d.amount) <= 0) { toast('Заполни название и сумму'); return false; }
       const data = { name: d.name.trim(), amount: num(d.amount), period: d.period, next: d.next || todayKey(), cat: d.cat, anchor: +(d.next || todayKey()).slice(8) };
       if (isNew) state.subs.push({ id: uid(), ...data }); else Object.assign(s, data);
+      if (state.settings.subRemind !== false) askNotify();
     },
   });
 }

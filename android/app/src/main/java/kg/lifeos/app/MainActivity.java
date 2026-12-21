@@ -37,6 +37,7 @@ public class MainActivity extends Activity {
     static final String HOST = "appassets.androidplatform.net";
     static final String START_URL = "https://" + HOST + "/index.html";
 
+    private static final java.util.concurrent.ExecutorService io = java.util.concurrent.Executors.newSingleThreadExecutor();
     private WebView web;
     private ValueCallback<Uri[]> fileCallback;
 
@@ -158,8 +159,11 @@ public class MainActivity extends Activity {
     private class Bridge {
         @JavascriptInterface
         public void sync(String json) {
-            Scheduler.acceptData(MainActivity.this, json);
-            Scheduler.scheduleAll(MainActivity.this);
+            // напоминаний может быть много — ставим их в фоне, чтобы экран не замирал
+            io.execute(() -> {
+                Scheduler.acceptData(getApplicationContext(), json);
+                Scheduler.scheduleAll(getApplicationContext());
+            });
         }
 
         @JavascriptInterface

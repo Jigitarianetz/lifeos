@@ -15,7 +15,9 @@ public class AlarmReceiver extends BroadcastReceiver {
         String kind = i.getStringExtra("kind");
         String id = i.getStringExtra("id");
         if ("task".equals(kind)) {
-            Notifier.task(c, id, i.getStringExtra("label"), i.getStringExtra("time"));
+            Notifier.note(c, id, "Пора: " + i.getStringExtra("label"), i.getStringExtra("time"));
+        } else if ("note".equals(kind)) {
+            Notifier.note(c, id, i.getStringExtra("label"), i.getStringExtra("text"));
         } else if ("pomo".equals(kind)) {
             Notifier.pomo(c, id, i.getStringExtra("label"));
         } else if (id != null) {
@@ -34,7 +36,7 @@ public class AlarmReceiver extends BroadcastReceiver {
             try {
                 ContextCompat.startForegroundService(c, s);
             } catch (Exception e) {
-                Notifier.task(c, id, i.getStringExtra("label"), "будильник");
+                Notifier.note(c, id, "Будильник", i.getStringExtra("label"));
             }
         }
         Scheduler.scheduleAll(c);

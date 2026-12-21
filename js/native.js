@@ -1,19 +1,18 @@
 // Мост к Android-приложению. В браузере window.LifeOSNative нет — тогда всё работает как раньше.
-import { state, todayKey, addDays, commit } from './store.js';
+import { state, commit } from './store.js';
+import { upcoming } from './reminders.js';
 import { getTrack } from './audio.js';
 
 export const N = window.LifeOSNative || null;
 export const isNative = !!N;
 
 let last = '';
-// Отдаём системе расписание: будильники и задачи со временем. Она разбудит даже при закрытом приложении.
+// Отдаём системе расписание: будильники и напоминания. Она разбудит даже при закрытом приложении.
 export function syncNative() {
   if (!N) return;
-  const t = todayKey(), lim = addDays(t, 30);
   const data = JSON.stringify({
     alarms: state.alarms.map(a => ({ id: a.id, time: a.time, days: a.days || [], label: a.label || '', on: !!a.on, sound: a.sound || 'melody' })),
-    tasks: state.tasks.filter(x => !x.done && x.time && x.date && x.date >= t && x.date <= lim).slice(0, 60)
-      .map(x => ({ id: x.id, title: x.title, date: x.date, time: x.time })),
+    reminders: upcoming(),
     // конец фокуса или перерыва: система подаст сигнал, даже если экран выключен
     pomo: state.pomoRun.running ? { endAt: state.pomoRun.endAt, text: pomoText(state.pomoRun.phase) } : null,
   });

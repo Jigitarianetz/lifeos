@@ -192,6 +192,18 @@ export function daysPicker(name, selected = []) {
   return `<div class="days-pick">${WD_ORDER.map(d => `<label><input type="checkbox" name="${name}" value="${d}" ${selected.includes(d) ? 'checked' : ''}><span>${WD[d]}</span></label>`).join('')}</div>`;
 }
 
+// Разрешение на уведомления спрашиваем в тот момент, когда человек поставил напоминание
+export function askNotify() {
+  const n = window.LifeOSNative;
+  if (n) { try { if (!n.canNotify()) n.askNotify(); } catch { /* */ } return; }
+  if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
+}
+// Время напоминания: чипы с частыми вариантами + своё время
+export function timePick(name, value) {
+  const opts = [['', 'Нет'], ['08:00', '08:00'], ['13:00', '13:00'], ['21:00', '21:00']];
+  return `<div class="date-pick time-pick"><div class="chips">${opts.map(([v, l]) => `<button type="button" class="chip ${v === (value || '') ? 'on' : ''}" data-dv="${v}">${l}</button>`).join('')}<input type="time" name="${name}" value="${value || ''}" aria-label="Своё время"></div></div>`;
+}
+
 // Быстрый выбор даты: чипы «Сегодня / Завтра / …» + поле даты
 export function datePick(name, value, { none = true, past = false } = {}) {
   const t = todayKey();
